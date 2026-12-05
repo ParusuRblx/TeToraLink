@@ -13,13 +13,24 @@ public partial class OffsetEditorWindow : ContentDialog
     {
         InitializeComponent();
         TitleText.Text = side == "left" ? "左手のオフセット" : "右手のオフセット";
-        PositionX.Value = offset.X * 100.0;
-        PositionY.Value = offset.Y * 100.0;
-        PositionZ.Value = offset.Z * 100.0;
+        PositionX.Value = Math.Round(offset.X * 100.0, 3);
+        PositionY.Value = Math.Round(offset.Y * 100.0, 3);
+        PositionZ.Value = Math.Round(offset.Z * 100.0, 3);
         var euler = ToEuler(offset);
-        RotationX.Value = euler.x;
-        RotationY.Value = euler.y;
-        RotationZ.Value = euler.z;
+        RotationX.Value = Math.Round(euler.x, 3);
+        RotationY.Value = Math.Round(euler.y, 3);
+        RotationZ.Value = Math.Round(euler.z, 3);
+        var formatter = new Windows.Globalization.NumberFormatting.DecimalFormatter
+        {
+            FractionDigits = 3,
+            IsGrouped = false
+        };
+        PositionX.NumberFormatter = formatter;
+        PositionY.NumberFormatter = formatter;
+        PositionZ.NumberFormatter = formatter;
+        RotationX.NumberFormatter = formatter;
+        RotationY.NumberFormatter = formatter;
+        RotationZ.NumberFormatter = formatter;
     }
 
     private void Dialog_Loaded(object sender, RoutedEventArgs e) => ResetButton.Focus(FocusState.Programmatic);

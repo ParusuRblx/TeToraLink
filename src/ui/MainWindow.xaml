@@ -42,16 +42,16 @@
           </Border>
         </StackPanel>
         <StackPanel x:Name="CalibrationPage" Visibility="Collapsed">
-          <TextBlock x:Name="CalibrationTitle" Text="左手を校正" FontSize="21" FontWeight="Bold" />
-          <TextBlock Text="自然な握り方で手を止めて校正" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,24" />
+          <TextBlock x:Name="CalibrationTitle" Text="左手のキャリブレーション" FontSize="21" FontWeight="Bold" />
+          <TextBlock Text="自然な握り方で手を止めてキャリブレーション" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,24" />
           <Border Background="{StaticResource PanelBrush}" CornerRadius="8" Padding="16">
             <StackPanel>
               <TextBlock x:Name="CalibrationTracker" Text="トラッカー" FontWeight="SemiBold" />
               <TextBlock x:Name="CalibrationController" Text="コントローラー" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0" />
             </StackPanel>
           </Border>
-          <Button x:Name="CalibrateButton" Content="校正する" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0,20,0,0" Click="CalibrateButton_Click" />
-          <TextBlock x:Name="CalibrationStatus" Text="未校正" Foreground="{StaticResource MutedBrush}" Margin="0,18,0,0" />
+          <Button x:Name="CalibrateButton" Content="キャリブレーションする" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0,20,0,0" Click="CalibrateButton_Click" />
+          <TextBlock x:Name="CalibrationStatus" Text="未実施" Foreground="{StaticResource MutedBrush}" Margin="0,18,0,0" />
         </StackPanel>
         <StackPanel x:Name="FinalPage" Visibility="Collapsed">
           <TextBlock Text="準備完了" FontSize="21" FontWeight="Bold" />
@@ -66,7 +66,7 @@
         </StackPanel>
         <StackPanel x:Name="DashboardPage" Visibility="Collapsed">
           <TextBlock Text="ダッシュボード" FontSize="21" FontWeight="Bold" />
-          <TextBlock Text="左右の状態確認、再校正、オフセット調整" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,18" />
+          <TextBlock Text="左右の状態確認、キャリブレーション、オフセット調整" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,18" />
           <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <Border Grid.Column="0" Background="{StaticResource PanelBrush}" CornerRadius="8" Padding="16" Margin="0,0,8,0">
@@ -74,9 +74,9 @@
                 <TextBlock Text="左手" FontSize="17" FontWeight="Bold" />
                 <TextBlock x:Name="DashboardLeftTracker" Text="トラッカー: 未選択" Margin="0,12,0,0" TextWrapping="Wrap" />
                 <TextBlock x:Name="DashboardLeftController" Text="コントローラー: 未選択" Foreground="{StaticResource MutedBrush}" Margin="0,5,0,0" TextWrapping="Wrap" />
-                <TextBlock x:Name="DashboardLeftCalibration" Text="未校正" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,12" />
+                <TextBlock x:Name="DashboardLeftCalibration" Text="未実施" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,12" />
                 <StackPanel Orientation="Horizontal">
-                  <Button x:Name="LeftRecalibrateButton" Content="再校正" Click="LeftRecalibrateButton_Click" Margin="0,0,8,0" />
+                  <Button x:Name="LeftRecalibrateButton" Content="再キャリブレーション" Click="LeftRecalibrateButton_Click" Margin="0,0,8,0" />
                   <Button x:Name="LeftOffsetButton" Content="オフセット調整" Click="LeftOffsetButton_Click" />
                 </StackPanel>
               </StackPanel>
@@ -86,9 +86,9 @@
                 <TextBlock Text="右手" FontSize="17" FontWeight="Bold" />
                 <TextBlock x:Name="DashboardRightTracker" Text="トラッカー: 未選択" Margin="0,12,0,0" TextWrapping="Wrap" />
                 <TextBlock x:Name="DashboardRightController" Text="コントローラー: 未選択" Foreground="{StaticResource MutedBrush}" Margin="0,5,0,0" TextWrapping="Wrap" />
-                <TextBlock x:Name="DashboardRightCalibration" Text="未校正" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,12" />
+                <TextBlock x:Name="DashboardRightCalibration" Text="未実施" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,12" />
                 <StackPanel Orientation="Horizontal">
-                  <Button x:Name="RightRecalibrateButton" Content="再校正" Click="RightRecalibrateButton_Click" Margin="0,0,8,0" />
+                  <Button x:Name="RightRecalibrateButton" Content="再キャリブレーション" Click="RightRecalibrateButton_Click" Margin="0,0,8,0" />
                   <Button x:Name="RightOffsetButton" Content="オフセット調整" Click="RightOffsetButton_Click" />
                 </StackPanel>
               </StackPanel>

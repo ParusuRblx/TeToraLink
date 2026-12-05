@@ -8,7 +8,7 @@
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <StackPanel>
       <TextBlock x:Name="TitleText" Text="左手のオフセット" FontSize="21" FontWeight="Bold" />
-      <TextBlock Text="校正値に追加する補正です。再校正後も維持されます。位置・回転は校正後の手座標系を基準にします。" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,18" TextWrapping="Wrap" />
+      <TextBlock Text="キャリブレーション値に追加する補正です。再キャリブレーション後も維持されます。位置・回転はキャリブレーション後の手座標系を基準にします。" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,18" TextWrapping="Wrap" />
     </StackPanel>
     <Border Grid.Row="1" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="20">
       <StackPanel>

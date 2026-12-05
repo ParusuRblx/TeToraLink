@@ -266,16 +266,16 @@ public partial class MainWindow : Window
     private async Task CalibrateSideAsync(string side)
     {
         SetBusy(true);
-        CalibrationStatus.Text = "校正中…";
+        CalibrationStatus.Text = "キャリブレーション中…";
         var result = await RunHelperAsync("--calibrate-" + side);
         SetBusy(false);
         LogText.Text = result.Output;
         if (result.ExitCode == 0)
         {
             if (IsLeftStep) _leftCalibrated = true; else _rightCalibrated = true;
-            CalibrationStatus.Text = "校正完了。内容を確認して「次へ」へ進んでください。";
+            CalibrationStatus.Text = "キャリブレーション完了。内容を確認して「次へ」へ進んでください。";
         }
-        else CalibrationStatus.Text = "校正できませんでした。設定を確認して再試行してください。";
+        else CalibrationStatus.Text = "キャリブレーションできませんでした。設定を確認して再試行してください。";
         await RefreshFromSteamVrAsync();
         UpdatePage();
     }
@@ -434,11 +434,11 @@ public partial class MainWindow : Window
             DetectionStatus.Text = "検知中はトラッカーを振ってください。";
         else if (_step is 1 or 4 && !string.IsNullOrEmpty(CurrentTracker))
             DetectionStatus.Text = "選択中: " + (CurrentTrackerList.FirstOrDefault(d => d.Serial == CurrentTracker)?.Label ?? CurrentTracker);
-        CalibrationTitle.Text = IsLeftStep ? "左手を校正" : "右手を校正";
+        CalibrationTitle.Text = IsLeftStep ? "左手のキャリブレーション" : "右手のキャリブレーション";
         CalibrationTracker.Text = "トラッカー　" + (IsLeftStep ? _leftTracker : _rightTracker);
         CalibrationController.Text = "コントローラー　" + (IsLeftStep ? _leftController : _rightController);
         var calibrated = IsLeftStep ? _leftCalibrated : _rightCalibrated;
-        CalibrationStatus.Text = calibrated ? "校正済み" : "未校正";
+        CalibrationStatus.Text = calibrated ? "キャリブレーション済み" : "未実施";
         var usedControllers = IsLeftStep ? _rightController : _leftController;
         _suppressSelection = true;
         _controllers.Clear();
@@ -464,10 +464,10 @@ public partial class MainWindow : Window
         DashboardOverrideButton.Content = OverrideButton.Content;
         DashboardLeftTracker.Text = "トラッカー　" + DashboardDeviceLabel("T", _leftTracker) + " · " + StateLabel(_leftTrackerState);
         DashboardLeftController.Text = "コントローラー　" + DashboardDeviceLabel("C", _leftController) + " · " + StateLabel(_leftControllerState);
-        DashboardLeftCalibration.Text = _leftCalibrated ? "校正済み" : "未校正";
+        DashboardLeftCalibration.Text = _leftCalibrated ? "キャリブレーション済み" : "未実施";
         DashboardRightTracker.Text = "トラッカー　" + DashboardDeviceLabel("T", _rightTracker) + " · " + StateLabel(_rightTrackerState);
         DashboardRightController.Text = "コントローラー　" + DashboardDeviceLabel("C", _rightController) + " · " + StateLabel(_rightControllerState);
-        DashboardRightCalibration.Text = _rightCalibrated ? "校正済み" : "未校正";
+        DashboardRightCalibration.Text = _rightCalibrated ? "キャリブレーション済み" : "未実施";
         LeftRecalibrateButton.IsEnabled = !_busy && !string.IsNullOrWhiteSpace(_leftTracker) && !string.IsNullOrWhiteSpace(_leftController);
         RightRecalibrateButton.IsEnabled = !_busy && !string.IsNullOrWhiteSpace(_rightTracker) && !string.IsNullOrWhiteSpace(_rightController);
         LeftOffsetButton.IsEnabled = !_busy && _leftCalibrated;

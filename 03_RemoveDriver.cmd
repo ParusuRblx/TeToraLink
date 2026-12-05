@@ -6,7 +6,7 @@ if errorlevel 1 (
   echo ドライバー登録を解除できませんでした。SteamVRの場所を確認してください。
 ) else (
   echo.
-  echo 登録を解除しました。SteamVRを再起動してください。
+  echo このドライバーの登録をすべて解除しました。SteamVRを再起動してください。
 )
 echo.
 pause
