@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Color = Windows.UI.Color;
@@ -273,11 +274,31 @@ public partial class MainWindow : Window
         if (result.ExitCode == 0)
         {
             if (IsLeftStep) _leftCalibrated = true; else _rightCalibrated = true;
-            CalibrationStatus.Text = "キャリブレーション完了。内容を確認して「次へ」へ進んでください。";
+            CalibrationStatus.Text = CalibrationSummary(result.Output);
+            DashboardMessage.Text = CalibrationStatus.Text;
         }
-        else CalibrationStatus.Text = "キャリブレーションできませんでした。設定を確認して再試行してください。";
+        else
+        {
+            CalibrationStatus.Text = "キャリブレーションできませんでした。ログで原因を確認してください。";
+            DashboardMessage.Text = CalibrationStatus.Text;
+        }
         await RefreshFromSteamVrAsync();
         UpdatePage();
+        if (result.ExitCode == 0) CalibrationStatus.Text = CalibrationSummary(result.Output);
+        else CalibrationStatus.Text = "キャリブレーションできませんでした。ログで原因を確認してください。";
+    }
+
+    private static string CalibrationSummary(string output)
+    {
+        var match = Regex.Match(output,
+            @"change from prior baseline: ([^,]+), ([^,]+), ([^ ]+) m; rotation change from prior baseline: ([^ ]+) deg");
+        if (!match.Success) return "キャリブレーション完了。結果をログで確認してください。";
+        var xyz = new double[4];
+        for (var i = 0; i < xyz.Length; i++)
+            if (!double.TryParse(match.Groups[i + 1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out xyz[i]))
+                return "キャリブレーション完了。結果をログで確認してください。";
+        var positionChangeCm = Math.Sqrt(xyz[0] * xyz[0] + xyz[1] * xyz[1] + xyz[2] * xyz[2]) * 100.0;
+        return $"キャリブレーション完了。基準位置の変化 {positionChangeCm:0.00} cm、回転の変化 {xyz[3]:0.00}°。結果を確認して「次へ」へ進んでください。";
     }
 
     private async void NextButton_Click(object sender, RoutedEventArgs e)

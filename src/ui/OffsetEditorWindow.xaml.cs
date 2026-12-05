@@ -35,6 +35,13 @@ public partial class OffsetEditorWindow : ContentDialog
 
     private void Dialog_Loaded(object sender, RoutedEventArgs e) => ResetButton.Focus(FocusState.Programmatic);
 
+    private void OffsetValue_Changed(NumberBox sender, NumberBoxValueChangedEventArgs e)
+    {
+        if (!double.IsFinite(e.NewValue)) return;
+        var rounded = Math.Round(e.NewValue, 3, MidpointRounding.AwayFromZero);
+        if (Math.Abs(rounded - e.NewValue) > 1e-12) sender.Value = rounded;
+    }
+
     private static (double x, double y, double z) ToEuler(PoseAdjustment q)
     {
         var norm = Math.Sqrt(q.Qw*q.Qw + q.Qx*q.Qx + q.Qy*q.Qy + q.Qz*q.Qz);

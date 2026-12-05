@@ -462,9 +462,12 @@ bool Calibrate(vr::IVRSystem* system, vr::IVRSettings* settings, const char* sid
   }
   const auto saved = ReadOffset(settings, side);
   const auto delta = htob::pose::Sub(saved.position, previous.position);
+  const double rotationDeltaDegrees =
+      htob::pose::AngularDistanceRadians(saved.rotation, previous.rotation) * 180.0 / 3.14159265358979323846;
   std::cout << "Calibration read-back confirmed. New XYZ: " << std::fixed << std::setprecision(4)
             << saved.position.x << ", " << saved.position.y << ", " << saved.position.z
-            << " m; change from prior baseline: " << delta.x << ", " << delta.y << ", " << delta.z << " m.\n";
+            << " m; change from prior baseline: " << delta.x << ", " << delta.y << ", " << delta.z
+            << " m; rotation change from prior baseline: " << std::setprecision(2) << rotationDeltaDegrees << " deg.\n";
   std::cout << "Calibration saved for the " << side << " hand. Position offset: "
             << std::fixed << std::setprecision(3) << result.position.x << ", "
             << result.position.y << ", " << result.position.z << " m.\n";

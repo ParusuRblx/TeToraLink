@@ -16,16 +16,16 @@
         <Grid ColumnSpacing="12" RowSpacing="10">
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-          <StackPanel Grid.Row="0" Grid.Column="0"><TextBlock Text="X" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="PositionX" SpinButtonPlacementMode="Inline" SmallChange="0.1" LargeChange="1" Minimum="-100" Maximum="100" HorizontalAlignment="Stretch" Height="42"/></StackPanel>
-          <StackPanel Grid.Row="0" Grid.Column="1"><TextBlock Text="Y" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="PositionY" SpinButtonPlacementMode="Inline" SmallChange="0.1" LargeChange="1" Minimum="-100" Maximum="100" HorizontalAlignment="Stretch" Height="42"/></StackPanel>
-          <StackPanel Grid.Row="0" Grid.Column="2"><TextBlock Text="Z" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="PositionZ" SpinButtonPlacementMode="Inline" SmallChange="0.1" LargeChange="1" Minimum="-100" Maximum="100" HorizontalAlignment="Stretch" Height="42"/></StackPanel>
+          <StackPanel Grid.Row="0" Grid.Column="0"><TextBlock Text="X" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="PositionX" ValueChanged="OffsetValue_Changed" SpinButtonPlacementMode="Inline" SmallChange="0.1" LargeChange="1" Minimum="-100" Maximum="100" HorizontalAlignment="Stretch" Height="42"/></StackPanel>
+          <StackPanel Grid.Row="0" Grid.Column="1"><TextBlock Text="Y" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="PositionY" ValueChanged="OffsetValue_Changed" SpinButtonPlacementMode="Inline" SmallChange="0.1" LargeChange="1" Minimum="-100" Maximum="100" HorizontalAlignment="Stretch" Height="42"/></StackPanel>
+          <StackPanel Grid.Row="0" Grid.Column="2"><TextBlock Text="Z" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="PositionZ" ValueChanged="OffsetValue_Changed" SpinButtonPlacementMode="Inline" SmallChange="0.1" LargeChange="1" Minimum="-100" Maximum="100" HorizontalAlignment="Stretch" Height="42"/></StackPanel>
         </Grid>
         <TextBlock Text="追加回転 (度)" FontWeight="SemiBold" Margin="0,8,0,8" />
         <Grid ColumnSpacing="12">
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-          <StackPanel Grid.Column="0"><TextBlock Text="X" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="RotationX" SpinButtonPlacementMode="Inline" SmallChange="1" LargeChange="15" Minimum="-3600" Maximum="3600" HorizontalAlignment="Stretch" Height="42"/></StackPanel>
-          <StackPanel Grid.Column="1"><TextBlock Text="Y" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="RotationY" SpinButtonPlacementMode="Inline" SmallChange="1" LargeChange="15" Minimum="-3600" Maximum="3600" HorizontalAlignment="Stretch" Height="42"/></StackPanel>
-          <StackPanel Grid.Column="2"><TextBlock Text="Z" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="RotationZ" SpinButtonPlacementMode="Inline" SmallChange="1" LargeChange="15" Minimum="-3600" Maximum="3600" HorizontalAlignment="Stretch" Height="42"/></StackPanel>
+          <StackPanel Grid.Column="0"><TextBlock Text="X" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="RotationX" ValueChanged="OffsetValue_Changed" SpinButtonPlacementMode="Inline" SmallChange="1" LargeChange="15" Minimum="-3600" Maximum="3600" HorizontalAlignment="Stretch" Height="42"/></StackPanel>
+          <StackPanel Grid.Column="1"><TextBlock Text="Y" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="RotationY" ValueChanged="OffsetValue_Changed" SpinButtonPlacementMode="Inline" SmallChange="1" LargeChange="15" Minimum="-3600" Maximum="3600" HorizontalAlignment="Stretch" Height="42"/></StackPanel>
+          <StackPanel Grid.Column="2"><TextBlock Text="Z" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="RotationZ" ValueChanged="OffsetValue_Changed" SpinButtonPlacementMode="Inline" SmallChange="1" LargeChange="15" Minimum="-3600" Maximum="3600" HorizontalAlignment="Stretch" Height="42"/></StackPanel>
         </Grid>
         <TextBlock x:Name="ValidationText" Foreground="#FF8A8A" Margin="0,12,0,0" TextWrapping="Wrap" />
       </StackPanel>
