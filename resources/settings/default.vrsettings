@@ -1,0 +1,33 @@
+{
+  "driver_handtracker_override_bridge": {
+    "left_source_serial": "",
+    "right_source_serial": "",
+    "left_controller_serial": "",
+    "right_controller_serial": "",
+    "left_calibration_source_serial": "",
+    "right_calibration_source_serial": "",
+    "left_calibration_controller_serial": "",
+    "right_calibration_controller_serial": "",
+    "left_calibration_version": 0,
+    "right_calibration_version": 0,
+    "left_offset_x": 0.0,
+    "left_offset_y": 0.0,
+    "left_offset_z": 0.0,
+    "left_offset_qw": 1.0,
+    "left_offset_qx": 0.0,
+    "left_offset_qy": 0.0,
+    "left_offset_qz": 0.0,
+    "right_offset_x": 0.0,
+    "right_offset_y": 0.0,
+    "right_offset_z": 0.0,
+    "right_offset_qw": 1.0,
+    "right_offset_qx": 0.0,
+    "right_offset_qy": 0.0,
+    "right_offset_qz": 0.0
+  },
+  "driver_handtracker_override_bridge_setup": {
+    "override_managed": false,
+    "calibration_pause_active": false,
+    "calibration_pause_count": 0
+  }
+}
