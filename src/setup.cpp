@@ -379,6 +379,7 @@ bool Calibrate(vr::IVRSystem* system, vr::IVRSettings* settings, const char* sid
     return false;
   }
 
+  const auto previous = ReadOffset(settings, side);
   CalibrationOverridePause overridePause(settings, side, trackerSerial);
   if (!overridePause.Ready()) return false;
   std::cout << "Calibration reference: physical controller " << controllerSerial
@@ -396,16 +397,18 @@ bool Calibrate(vr::IVRSystem* system, vr::IVRSettings* settings, const char* sid
         controllerPose.eTrackingResult == vr::TrackingResult_Running_OK) {
       const auto t = htob::pose::FromMatrix(trackerPose.mDeviceToAbsoluteTracking);
       const auto c = htob::pose::FromMatrix(controllerPose.mDeviceToAbsoluteTracking);
-      const bool stillDistinct = htob::pose::Length(htob::pose::Sub(c.position, t.position)) >= 0.015 ||
-                                 htob::pose::AngularDistanceRadians(c.rotation, t.rotation) >= 0.035;
-      stablePhysicalFrames = stillDistinct ? stablePhysicalFrames + 1 : 0;
+      const auto measuredOffset = htob::pose::Relative(t, c);
+      const bool differsFromPrevious =
+          htob::pose::Length(htob::pose::Sub(measuredOffset.position, previous.position)) >= 0.01 ||
+          htob::pose::AngularDistanceRadians(measuredOffset.rotation, previous.rotation) >= 0.035;
+      stablePhysicalFrames = differsFromPrevious ? stablePhysicalFrames + 1 : 0;
     } else {
       stablePhysicalFrames = 0;
     }
     if (stablePhysicalFrames < 5) std::this_thread::sleep_for(std::chrono::milliseconds(50));
   }
   if (stablePhysicalFrames < 5) {
-    std::cerr << "Calibration cancelled: SteamVR did not expose a distinct physical controller pose after temporarily pausing this hand's TrackingOverride. The controller reference was not accepted.\n";
+    std::cerr << "Calibration cancelled: after pausing this hand's TrackingOverride, the controller-to-tracker pose still matched the previous calibration. SteamVR may still be returning the overridden controller pose, or the physical alignment has not changed enough to verify the handoff. No settings were changed.\n";
     return false;
   }
   std::cout << "Physical controller pose confirmed after override handoff.\n";
@@ -454,7 +457,6 @@ bool Calibrate(vr::IVRSystem* system, vr::IVRSettings* settings, const char* sid
   }
 
   const htob::pose::Pose result{medianPosition, meanRotation};
-  const auto previous = ReadOffset(settings, side);
   if (!SaveOffset(settings, side, trackerSerial, controllerSerial, result,
                   maxPositionSpread, maxRotationSpread)) {
     std::cerr << "Could not save calibration to SteamVR settings.\n";
