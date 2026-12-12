@@ -142,3 +142,7 @@ cmake -S . -B build -DOPENVR_SDK_ROOT="C:/SDK/openvr"
 ソースコードは [MIT License](LICENSE) のもとで公開しています。
 
 サードパーティ製ソフトウェアは、それぞれのライセンスに従います。OpenVR SDKのライセンスと著作権表示は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照してください。
+
+## 生成AIの利用
+
+開発・保守の一部で生成AIを補助的に利用しています。コードの作成・修正案、調査、ドキュメント作成などに利用し、成果物は開発者が確認しています。リリース前にはビルドと実機での動作確認を行っています。
