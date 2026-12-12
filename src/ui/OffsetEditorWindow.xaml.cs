@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace HandTrackerOverrideBridge;
 
@@ -12,7 +13,7 @@ public partial class OffsetEditorWindow : ContentDialog
     public OffsetEditorWindow(string side, PoseAdjustment offset)
     {
         InitializeComponent();
-        TitleText.Text = side == "left" ? "左手のオフセット" : "右手のオフセット";
+        TitleText.Text = side == "left" ? UiText.LeftOffsetTitle : UiText.RightOffsetTitle;
         PositionX.Value = Math.Round(offset.X * 100.0, 3);
         PositionY.Value = Math.Round(offset.Y * 100.0, 3);
         PositionZ.Value = Math.Round(offset.Z * 100.0, 3);
@@ -33,7 +34,28 @@ public partial class OffsetEditorWindow : ContentDialog
         RotationZ.NumberFormatter = formatter;
     }
 
-    private void Dialog_Loaded(object sender, RoutedEventArgs e) => ResetButton.Focus(FocusState.Programmatic);
+    private void Dialog_Loaded(object sender, RoutedEventArgs e)
+    {
+        foreach (var numberBox in new[] { PositionX, PositionY, PositionZ, RotationX, RotationY, RotationZ })
+        {
+            foreach (var textBox in FindVisualChildren<TextBox>(numberBox))
+            {
+                textBox.VerticalContentAlignment = VerticalAlignment.Top;
+                textBox.Padding = new Thickness(textBox.Padding.Left, 4.5, textBox.Padding.Right, 0);
+            }
+        }
+        ResetButton.Focus(FocusState.Programmatic);
+    }
+
+    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is T match) yield return match;
+            foreach (var descendant in FindVisualChildren<T>(child)) yield return descendant;
+        }
+    }
 
     private void OffsetValue_Changed(NumberBox sender, NumberBoxValueChangedEventArgs e)
     {
@@ -74,13 +96,13 @@ public partial class OffsetEditorWindow : ContentDialog
         if (!TryRead(PositionX, out var px) || !TryRead(PositionY, out var py) || !TryRead(PositionZ, out var pz) ||
             !TryRead(RotationX, out var rx) || !TryRead(RotationY, out var ry) || !TryRead(RotationZ, out var rz))
         {
-            ValidationText.Text = "6項目すべてに数値を入力してください。";
+            ValidationText.Text = UiText.InvalidOffsetNumbers;
             return;
         }
         if (Math.Abs(px) > 100 || Math.Abs(py) > 100 || Math.Abs(pz) > 100 ||
             Math.Abs(rx) > 3600 || Math.Abs(ry) > 3600 || Math.Abs(rz) > 3600)
         {
-            ValidationText.Text = "位置は±100 cm、回転は±3600度以内で入力してください。";
+            ValidationText.Text = UiText.OffsetRange;
             return;
         }
 

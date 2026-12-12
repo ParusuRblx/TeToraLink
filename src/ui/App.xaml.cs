@@ -25,7 +25,7 @@ public partial class App : Application
         {
             _window = new MainWindow();
             _window.Activate();
-            _window.AppWindow.Resize(new SizeInt32(900, 760));
+            _window.AppWindow.Resize(new SizeInt32(900, 600));
         }
         catch (Exception e) { WriteStartupError(e.ToString()); throw; }
     }

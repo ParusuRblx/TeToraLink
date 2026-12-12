@@ -1,39 +1,40 @@
 <ContentDialog x:Class="HandTrackerOverrideBridge.OffsetEditorWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:HandTrackerOverrideBridge"
         RequestedTheme="Dark" Loaded="Dialog_Loaded"
         Background="{StaticResource CardBrush}" Foreground="{StaticResource TextBrush}">
 
   <Grid Margin="24" Width="640">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <StackPanel>
-      <TextBlock x:Name="TitleText" Text="左手のオフセット" FontSize="21" FontWeight="Bold" />
-      <TextBlock Text="キャリブレーション値に追加する補正です。再キャリブレーション後も維持されます。位置・回転はキャリブレーション後の手座標系を基準にします。" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,18" TextWrapping="Wrap" />
+      <TextBlock x:Name="TitleText" Text="{x:Bind local:UiText.LeftOffsetTitle}" FontSize="21" FontWeight="Bold" />
+      <TextBlock Text="{x:Bind local:UiText.OffsetDescription}" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,18" TextWrapping="Wrap" />
     </StackPanel>
     <Border Grid.Row="1" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="20">
       <StackPanel>
-        <TextBlock Text="追加位置 (cm)" FontWeight="SemiBold" Margin="0,0,0,8" />
+        <TextBlock Text="{x:Bind local:UiText.PositionCm}" FontWeight="SemiBold" Margin="0,0,0,8" />
         <Grid ColumnSpacing="12" RowSpacing="10">
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-          <StackPanel Grid.Row="0" Grid.Column="0"><TextBlock Text="X" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="PositionX" ValueChanged="OffsetValue_Changed" SpinButtonPlacementMode="Inline" SmallChange="0.1" LargeChange="1" Minimum="-100" Maximum="100" HorizontalAlignment="Stretch" Height="42"/></StackPanel>
-          <StackPanel Grid.Row="0" Grid.Column="1"><TextBlock Text="Y" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="PositionY" ValueChanged="OffsetValue_Changed" SpinButtonPlacementMode="Inline" SmallChange="0.1" LargeChange="1" Minimum="-100" Maximum="100" HorizontalAlignment="Stretch" Height="42"/></StackPanel>
-          <StackPanel Grid.Row="0" Grid.Column="2"><TextBlock Text="Z" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="PositionZ" ValueChanged="OffsetValue_Changed" SpinButtonPlacementMode="Inline" SmallChange="0.1" LargeChange="1" Minimum="-100" Maximum="100" HorizontalAlignment="Stretch" Height="42"/></StackPanel>
+          <StackPanel Grid.Row="0" Grid.Column="0"><TextBlock Text="{x:Bind local:UiText.PositionAxisX}" Height="20" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="PositionX" ValueChanged="OffsetValue_Changed" SpinButtonPlacementMode="Inline" SmallChange="0.1" LargeChange="1" Minimum="-100" Maximum="100" HorizontalAlignment="Stretch" VerticalAlignment="Center" VerticalContentAlignment="Center" Height="40"/></StackPanel>
+          <StackPanel Grid.Row="0" Grid.Column="1"><TextBlock Text="{x:Bind local:UiText.PositionAxisY}" Height="20" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="PositionY" ValueChanged="OffsetValue_Changed" SpinButtonPlacementMode="Inline" SmallChange="0.1" LargeChange="1" Minimum="-100" Maximum="100" HorizontalAlignment="Stretch" VerticalAlignment="Center" VerticalContentAlignment="Center" Height="40"/></StackPanel>
+          <StackPanel Grid.Row="0" Grid.Column="2"><TextBlock Text="{x:Bind local:UiText.PositionAxisZ}" Height="20" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="PositionZ" ValueChanged="OffsetValue_Changed" SpinButtonPlacementMode="Inline" SmallChange="0.1" LargeChange="1" Minimum="-100" Maximum="100" HorizontalAlignment="Stretch" VerticalAlignment="Center" VerticalContentAlignment="Center" Height="40"/></StackPanel>
         </Grid>
-        <TextBlock Text="追加回転 (度)" FontWeight="SemiBold" Margin="0,8,0,8" />
+        <TextBlock Text="{x:Bind local:UiText.RotationDegrees}" FontWeight="SemiBold" Margin="0,8,0,8" />
         <Grid ColumnSpacing="12">
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-          <StackPanel Grid.Column="0"><TextBlock Text="X" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="RotationX" ValueChanged="OffsetValue_Changed" SpinButtonPlacementMode="Inline" SmallChange="1" LargeChange="15" Minimum="-3600" Maximum="3600" HorizontalAlignment="Stretch" Height="42"/></StackPanel>
-          <StackPanel Grid.Column="1"><TextBlock Text="Y" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="RotationY" ValueChanged="OffsetValue_Changed" SpinButtonPlacementMode="Inline" SmallChange="1" LargeChange="15" Minimum="-3600" Maximum="3600" HorizontalAlignment="Stretch" Height="42"/></StackPanel>
-          <StackPanel Grid.Column="2"><TextBlock Text="Z" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="RotationZ" ValueChanged="OffsetValue_Changed" SpinButtonPlacementMode="Inline" SmallChange="1" LargeChange="15" Minimum="-3600" Maximum="3600" HorizontalAlignment="Stretch" Height="42"/></StackPanel>
+          <StackPanel Grid.Column="0"><TextBlock Text="{x:Bind local:UiText.PositionAxisX}" Height="20" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="RotationX" ValueChanged="OffsetValue_Changed" SpinButtonPlacementMode="Inline" SmallChange="1" LargeChange="15" Minimum="-3600" Maximum="3600" HorizontalAlignment="Stretch" VerticalAlignment="Center" VerticalContentAlignment="Center" Height="40"/></StackPanel>
+          <StackPanel Grid.Column="1"><TextBlock Text="{x:Bind local:UiText.PositionAxisY}" Height="20" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="RotationY" ValueChanged="OffsetValue_Changed" SpinButtonPlacementMode="Inline" SmallChange="1" LargeChange="15" Minimum="-3600" Maximum="3600" HorizontalAlignment="Stretch" VerticalAlignment="Center" VerticalContentAlignment="Center" Height="40"/></StackPanel>
+          <StackPanel Grid.Column="2"><TextBlock Text="{x:Bind local:UiText.PositionAxisZ}" Height="20" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/><NumberBox x:Name="RotationZ" ValueChanged="OffsetValue_Changed" SpinButtonPlacementMode="Inline" SmallChange="1" LargeChange="15" Minimum="-3600" Maximum="3600" HorizontalAlignment="Stretch" VerticalAlignment="Center" VerticalContentAlignment="Center" Height="40"/></StackPanel>
         </Grid>
         <TextBlock x:Name="ValidationText" Foreground="#FF8A8A" Margin="0,12,0,0" TextWrapping="Wrap" />
       </StackPanel>
     </Border>
-    <Button x:Name="ResetButton" Grid.Row="2" Content="追加補正をリセット" Click="ResetButton_Click" HorizontalAlignment="Left" Margin="0,18,0,0" />
+    <Button x:Name="ResetButton" Grid.Row="2" Content="{x:Bind local:UiText.ResetAdjustment}" Click="ResetButton_Click" HorizontalAlignment="Left" Margin="0,18,0,0" />
     <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0" Spacing="10">
-      <Button Content="キャンセル" Click="CancelButton_Click" />
-      <Button Content="保存" Style="{StaticResource PrimaryButton}" Click="SaveButton_Click" />
+      <Button Content="{x:Bind local:UiText.Cancel}" Click="CancelButton_Click" />
+      <Button Content="{x:Bind local:UiText.Save}" Style="{StaticResource PrimaryButton}" Click="SaveButton_Click" />
     </StackPanel>
   </Grid>
 </ContentDialog>

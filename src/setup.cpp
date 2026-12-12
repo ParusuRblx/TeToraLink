@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstring>
 #include <cstdlib>
+#include <ctime>
 #include <iomanip>
 #include <iostream>
 #include <string>
@@ -27,6 +28,9 @@ constexpr int kCalibrationSamples = 90;
 constexpr auto kSampleInterval = std::chrono::milliseconds(16);
 constexpr double kMaxPositionSpreadMeters = 0.04;
 constexpr double kMaxRotationSpreadDegrees = 12.0;
+// Leave a margin over the 4 s handoff wait plus 90 x 16 ms calibration samples,
+// while keeping crash recovery noticeably faster than the former 45 s lease.
+constexpr int32_t kCalibrationPauseLeaseSeconds = 15;
 
 struct Device {
   vr::TrackedDeviceIndex_t index;
@@ -284,51 +288,59 @@ bool SetManualAdjustment(vr::IVRSettings* settings, const char* side, char** val
   return ok;
 }
 
-class CalibrationOverridePause {
+class VirtualTrackerPauseGuard {
  public:
-  CalibrationOverridePause(vr::IVRSettings* settings, const char* side, const std::string& trackerSerial)
-      : settings_(settings) {
-    const std::string target = std::string("/user/hand/") + side;
-    const std::string trackerPath = std::string("/devices/lighthouse/") + trackerSerial;
-    const std::string virtualPath = std::strcmp(side, "left") == 0 ? kLeftPath : kRightPath;
-    for (const auto& path : {trackerPath, virtualPath}) {
-      if (path.empty() || path == "/devices/lighthouse/") continue;
-      std::string value;
-      if (GetString(settings_, "TrackingOverrides", path.c_str(), value) && value == target)
-        entries_.push_back({path, value});
+  VirtualTrackerPauseGuard(vr::IVRSettings* settings, const char* side) {
+    const bool leftMapped = IsMapped(settings, kLeftPath, kLeftTarget);
+    const bool rightMapped = IsMapped(settings, kRightPath, kRightTarget);
+    if (!leftMapped && !rightMapped) {
+      ready_ = true;
+      return;
     }
-    if (entries_.empty()) { ready_ = true; return; }
 
-    bool saved = SetSettingsInt(settings_, kSetupSection, "calibration_pause_count", static_cast<int32_t>(entries_.size()));
-    for (size_t i = 0; i < entries_.size(); ++i) {
-      const auto suffix = std::to_string(i);
-      saved = SetString(settings_, kSetupSection, ("calibration_pause_path" + suffix).c_str(), entries_[i].first) && saved;
-      saved = SetString(settings_, kSetupSection, ("calibration_pause_value" + suffix).c_str(), entries_[i].second) && saved;
-    }
-    saved = SetBool(settings_, kSetupSection, "calibration_pause_active", true) && saved;
-    if (!saved) { std::cerr << "Could not save temporary override restore data; calibration cancelled.\n"; return; }
-    for (const auto& entry : entries_) {
-      if (!RemoveKey(settings_, "TrackingOverrides", entry.first.c_str())) {
-        std::cerr << "Could not pause the existing hand override; restoring it.\n";
-        RestorePending(settings_);
+    // A short lease makes the pose recover automatically if the setup process
+    // exits unexpectedly. The driver clears its published pose while the
+    // lease is active, matching the device-power-off behavior verified by the
+    // user, without editing TrackingOverrides or restarting SteamVR.
+    const auto now = static_cast<int64_t>(std::time(nullptr));
+    const auto until = static_cast<int32_t>(now + kCalibrationPauseLeaseSeconds);
+    for (const auto* hand : {"left", "right"}) {
+      const auto key = std::string(hand) + "_calibration_pause_until";
+      if (!SetInt(settings, key, until)) {
+        for (const auto& pausedKey : keys_) SetInt(settings, pausedKey, 0);
+        keys_.clear();
+        std::cerr << "Could not pause both virtual hand trackers for calibration. No calibration values were changed.\n";
         return;
       }
+      keys_.push_back(key);
     }
-    active_ = true;
+    settings_ = settings;
+    paused_ = true;
     ready_ = true;
-    std::cout << "Temporarily paused this hand's source override so SteamVR can expose the controller pose. It will be restored after calibration.\n";
-    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    std::cout << "Temporarily pausing both virtual hand trackers while calibrating the " << side
+              << " hand so SteamVR can resume physical controller tracking.\n";
   }
 
-  ~CalibrationOverridePause() { if (active_) Restore(); }
+  ~VirtualTrackerPauseGuard() { Restore(); }
+
   bool Ready() const { return ready_; }
 
   bool Restore() {
-    if (!active_) return ready_;
-    const bool ok = RestorePending(settings_);
-    active_ = false;
-    if (ok) std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    if (!paused_) return true;
+    bool ok = true;
+    for (const auto& key : keys_) ok = SetInt(settings_, key, 0) && ok;
+    if (ok) {
+      paused_ = false;
+      std::cout << "Both virtual hand trackers resumed.\n";
+    } else {
+      std::cerr << "Could not immediately resume both virtual hand trackers; any remaining pause will expire automatically.\n";
+    }
     return ok;
+  }
+
+  static bool IsMapped(vr::IVRSettings* settings, const char* path, const char* target) {
+    std::string value;
+    return GetString(settings, "TrackingOverrides", path, value) && value == target;
   }
 
   static bool RestorePending(vr::IVRSettings* settings) {
@@ -358,16 +370,16 @@ class CalibrationOverridePause {
         RemoveKey(settings, kSetupSection, ("calibration_pause_path" + suffix).c_str());
         RemoveKey(settings, kSetupSection, ("calibration_pause_value" + suffix).c_str());
       }
-      std::cout << "Previous hand overrides restored.\n";
+      std::cout << "Recovered and restored previous calibration override settings.\n";
     }
     return ok;
   }
 
  private:
-  vr::IVRSettings* settings_;
-  std::vector<std::pair<std::string, std::string>> entries_;
+  vr::IVRSettings* settings_ = nullptr;
+  std::vector<std::string> keys_;
+  bool paused_ = false;
   bool ready_ = false;
-  bool active_ = false;
 };
 bool Calibrate(vr::IVRSystem* system, vr::IVRSettings* settings, const char* side) {
   std::string trackerSerial, controllerSerial;
@@ -380,13 +392,30 @@ bool Calibrate(vr::IVRSystem* system, vr::IVRSettings* settings, const char* sid
   }
 
   const auto previous = ReadOffset(settings, side);
-  CalibrationOverridePause overridePause(settings, side, trackerSerial);
+  std::string previousTrackerSerial, previousControllerSerial;
+  GetString(settings, kDriverSection, (std::string(side) + "_calibration_source_serial").c_str(), previousTrackerSerial);
+  GetString(settings, kDriverSection, (std::string(side) + "_calibration_controller_serial").c_str(), previousControllerSerial);
+  const int previousCalibrationVersion = GetInt(settings, std::string(side) + "_calibration_version");
+  const float previousPositionSpread = GetFloat(settings, std::string(side) + "_calibration_position_spread_m");
+  const float previousRotationSpread = GetFloat(settings, std::string(side) + "_calibration_rotation_spread_deg");
+  const auto restorePreviousCalibration = [&]() {
+    SaveOffset(settings, side, trackerSerial, controllerSerial, previous,
+               previousPositionSpread, previousRotationSpread);
+    SetString(settings, kDriverSection, (std::string(side) + "_calibration_source_serial").c_str(), previousTrackerSerial);
+    SetString(settings, kDriverSection, (std::string(side) + "_calibration_controller_serial").c_str(), previousControllerSerial);
+    SetInt(settings, std::string(side) + "_calibration_version", previousCalibrationVersion);
+    SetFloat(settings, std::string(side) + "_calibration_position_spread_m", previousPositionSpread);
+    SetFloat(settings, std::string(side) + "_calibration_rotation_spread_deg", previousRotationSpread);
+  };
+  VirtualTrackerPauseGuard overridePause(settings, side);
   if (!overridePause.Ready()) return false;
-  std::cout << "Calibration reference: physical controller " << controllerSerial
-            << "; source tracker " << trackerSerial << ".\n";
-  const auto handoffDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+
+  std::cout << "Calibration uses SteamVR standing-space poses. Controller=" << controllerSerial
+            << "; tracker=" << trackerSerial << ".\n";
+  std::cout << "Hold the controller in the intended grip and stay still while the virtual tracker is paused and physical controller tracking resumes.\n";
+  const auto handoffDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(4);
   int stablePhysicalFrames = 0;
-  while (std::chrono::steady_clock::now() < handoffDeadline && stablePhysicalFrames < 5) {
+  while (std::chrono::steady_clock::now() < handoffDeadline && stablePhysicalFrames < 8) {
     PoseArray poses{};
     system->GetDeviceToAbsoluteTrackingPose(vr::TrackingUniverseStanding, 0.0f,
                                              poses.data(), static_cast<uint32_t>(poses.size()));
@@ -395,25 +424,19 @@ bool Calibrate(vr::IVRSystem* system, vr::IVRSettings* settings, const char* sid
     if (trackerPose.bPoseIsValid && controllerPose.bPoseIsValid &&
         trackerPose.eTrackingResult == vr::TrackingResult_Running_OK &&
         controllerPose.eTrackingResult == vr::TrackingResult_Running_OK) {
-      const auto t = htob::pose::FromMatrix(trackerPose.mDeviceToAbsoluteTracking);
-      const auto c = htob::pose::FromMatrix(controllerPose.mDeviceToAbsoluteTracking);
-      const auto measuredOffset = htob::pose::Relative(t, c);
-      const bool differsFromPrevious =
-          htob::pose::Length(htob::pose::Sub(measuredOffset.position, previous.position)) >= 0.01 ||
-          htob::pose::AngularDistanceRadians(measuredOffset.rotation, previous.rotation) >= 0.035;
-      stablePhysicalFrames = differsFromPrevious ? stablePhysicalFrames + 1 : 0;
+      ++stablePhysicalFrames;
     } else {
       stablePhysicalFrames = 0;
     }
-    if (stablePhysicalFrames < 5) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    if (stablePhysicalFrames < 8) std::this_thread::sleep_for(std::chrono::milliseconds(50));
   }
-  if (stablePhysicalFrames < 5) {
-    std::cerr << "Calibration cancelled: after pausing this hand's TrackingOverride, the controller-to-tracker pose still matched the previous calibration. SteamVR may still be returning the overridden controller pose, or the physical alignment has not changed enough to verify the handoff. No settings were changed.\n";
+  if (stablePhysicalFrames < 8) {
+    std::cerr << "Calibration cancelled: SteamVR did not provide valid tracker and controller poses. The existing calibration was preserved. Confirm that physical controller tracking resumes while the virtual tracker is paused, then retry.\n";
+    overridePause.Restore();
     return false;
   }
-  std::cout << "Physical controller pose confirmed after override handoff.\n";
-  std::cout << "Hold the controller naturally and keep the hand relaxed. Capturing "
-            << kCalibrationSamples << " pose samples; please stay still for about 1.5 seconds.\n";
+  std::cout << "Valid tracker and controller poses confirmed while the virtual trackers were paused.\n";
+
   std::vector<htob::pose::Pose> offsets;
   offsets.reserve(kCalibrationSamples);
   for (int sample = 0; sample < kCalibrationSamples; ++sample) {
@@ -425,17 +448,13 @@ bool Calibrate(vr::IVRSystem* system, vr::IVRSettings* settings, const char* sid
     if (!trackerPose.bPoseIsValid || !controllerPose.bPoseIsValid ||
         trackerPose.eTrackingResult != vr::TrackingResult_Running_OK ||
         controllerPose.eTrackingResult != vr::TrackingResult_Running_OK) {
-      std::cerr << "Calibration cancelled: tracker or controller pose became invalid. No settings were changed.\n";
+      std::cerr << "Calibration cancelled: tracker or controller pose became invalid. Existing calibration preserved.\n";
+      overridePause.Restore();
       return false;
     }
-    const auto t = htob::pose::FromMatrix(trackerPose.mDeviceToAbsoluteTracking);
-    const auto c = htob::pose::FromMatrix(controllerPose.mDeviceToAbsoluteTracking);
-    if (htob::pose::Length(htob::pose::Sub(c.position, t.position)) < 0.015 &&
-        htob::pose::AngularDistanceRadians(c.rotation, t.rotation) < 0.035) {
-      std::cerr << "Controller and tracker report nearly identical poses. Calibration is unsafe; check that the hand override was released.\n";
-      return false;
-    }
-    offsets.push_back(htob::pose::Relative(t, c));
+    const auto tracker = htob::pose::FromMatrix(trackerPose.mDeviceToAbsoluteTracking);
+    const auto controller = htob::pose::FromMatrix(controllerPose.mDeviceToAbsoluteTracking);
+    offsets.push_back(htob::pose::Relative(tracker, controller));
     std::this_thread::sleep_for(kSampleInterval);
   }
 
@@ -451,28 +470,39 @@ bool Calibrate(vr::IVRSystem* system, vr::IVRSettings* settings, const char* sid
   }
   if (maxPositionSpread > kMaxPositionSpreadMeters || maxRotationSpread > kMaxRotationSpreadDegrees) {
     std::cerr << "Calibration rejected: relative pose moved too much (position spread "
-              << std::fixed << std::setprecision(1) << maxPositionSpread * 100.0 << " cm, rotation spread "
-              << maxRotationSpread << " deg). Keep the grip steady and try again.\n";
+              << maxPositionSpread * 100.0 << " cm, rotation spread " << maxRotationSpread
+              << " deg). Existing calibration preserved.\n";
+    overridePause.Restore();
     return false;
   }
-
   const htob::pose::Pose result{medianPosition, meanRotation};
   if (!SaveOffset(settings, side, trackerSerial, controllerSerial, result,
                   maxPositionSpread, maxRotationSpread)) {
     std::cerr << "Could not save calibration to SteamVR settings.\n";
+    restorePreviousCalibration();
+    overridePause.Restore();
     return false;
   }
   const auto saved = ReadOffset(settings, side);
+  const double readbackError = htob::pose::Length(htob::pose::Sub(saved.position, result.position));
+  if (readbackError > 0.001 || htob::pose::AngularDistanceRadians(saved.rotation, result.rotation) > 0.01) {
+    std::cerr << "Calibration read-back did not match the captured pose; restoring the prior calibration.\n";
+    restorePreviousCalibration();
+    overridePause.Restore();
+    return false;
+  }
   const auto delta = htob::pose::Sub(saved.position, previous.position);
   const double rotationDeltaDegrees =
       htob::pose::AngularDistanceRadians(saved.rotation, previous.rotation) * 180.0 / 3.14159265358979323846;
   std::cout << "Calibration read-back confirmed. New XYZ: " << std::fixed << std::setprecision(4)
             << saved.position.x << ", " << saved.position.y << ", " << saved.position.z
             << " m; change from prior baseline: " << delta.x << ", " << delta.y << ", " << delta.z
-            << " m; rotation change from prior baseline: " << std::setprecision(2) << rotationDeltaDegrees << " deg.\n";
-  std::cout << "Calibration saved for the " << side << " hand. Position offset: "
-            << std::fixed << std::setprecision(3) << result.position.x << ", "
-            << result.position.y << ", " << result.position.z << " m.\n";
+            << " m; rotation change from prior baseline: " << std::setprecision(2) << rotationDeltaDegrees
+            << " deg; sample spread: " << maxPositionSpread * 100.0 << " cm/" << maxRotationSpread << " deg.\n";
+  if (!overridePause.Restore()) {
+    std::cerr << "Calibration saved, but the previous TrackingOverrides could not be restored. Check SteamVR settings before continuing.\n";
+    return false;
+  }
   return true;
 }
 
@@ -486,13 +516,24 @@ bool ShowPreview(vr::IVRSystem* system, vr::IVRSettings* settings, const char* s
     std::cerr << "No calibration is active for the selected tracker.\n";
     return false;
   }
-  CalibrationOverridePause overridePause(settings, side, trackerSerial);
+  VirtualTrackerPauseGuard overridePause(settings, side);
   if (!overridePause.Ready()) return false;
   const int trackerIndex = FindDeviceIndex(system, trackerSerial, vr::TrackedDeviceClass_GenericTracker);
   const int controllerIndex = FindDeviceIndex(system, controllerSerial, vr::TrackedDeviceClass_Controller);
   htob::pose::Pose trackerPose, controllerPose;
-  if (!GetLivePose(system, trackerIndex, trackerPose) || !GetLivePose(system, controllerIndex, controllerPose)) {
-    std::cerr << "Preview unavailable: selected tracker or controller pose is invalid.\n";
+  int independentFrames = 0;
+  const auto handoffDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(4);
+  while (std::chrono::steady_clock::now() < handoffDeadline && independentFrames < 4) {
+    const bool valid = GetLivePose(system, trackerIndex, trackerPose) &&
+                       GetLivePose(system, controllerIndex, controllerPose);
+    const bool distinct = valid &&
+        (htob::pose::Length(htob::pose::Sub(controllerPose.position, trackerPose.position)) >= 0.02 ||
+         htob::pose::AngularDistanceRadians(controllerPose.rotation, trackerPose.rotation) >= 0.06);
+    independentFrames = distinct ? independentFrames + 1 : 0;
+    if (independentFrames < 4) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  }
+  if (independentFrames < 4) {
+    std::cerr << "Preview unavailable: independent controller tracking did not resume while the virtual tracker was paused.\n";
     return false;
   }
   const auto corrected = htob::pose::Compose(trackerPose, ReadOffset(settings, side));
@@ -790,7 +831,7 @@ int main(int argc, char** argv) {
   if (!settings) { std::cerr << "SteamVR settings are unavailable.\n"; vr::VR_Shutdown(); return 3; }
 
   bool ok = false;
-  if (!CalibrationOverridePause::RestorePending(settings)) {
+  if (!VirtualTrackerPauseGuard::RestorePending(settings)) {
     std::cerr << "Could not recover a previous calibration override pause. Fix settings before continuing.\n";
     vr::VR_Shutdown();
     return 8;

@@ -2,14 +2,16 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Numerics;
 using System.Text;
-using System.Text.RegularExpressions;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Color = Windows.UI.Color;
 using Microsoft.UI.Xaml;
 using WinRT.Interop;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
+using Windows.Storage.Pickers;
 
 
 namespace HandTrackerOverrideBridge;
@@ -19,18 +21,22 @@ public partial class MainWindow : Window
     private sealed record DeviceChoice(string Type, string Serial, string Model, string Role, string CurrentHand)
     {
         public string Label => Type == "C"
-            ? $"{Model}  ({Serial})" + (Role == "left role" ? "  · 左" : Role == "right role" ? "  · 右" : "")
-            : $"{Model}  ({Serial})" + (CurrentHand == "/user/hand/left" ? "  · 左手に割当済み" : CurrentHand == "/user/hand/right" ? "  · 右手に割当済み" : "");
+            ? $"{Model}  ({Serial})" + (Role == "left role" ? UiText.LeftRole : Role == "right role" ? UiText.RightRole : "")
+            : $"{Model}  ({Serial})" + (CurrentHand == "/user/hand/left" ? UiText.AssignedLeft : CurrentHand == "/user/hand/right" ? UiText.AssignedRight : "");
     }
 
     private sealed record HelperResult(int ExitCode, string Output);
     private readonly ObservableCollection<DeviceChoice> _controllers = new();
     private readonly ObservableCollection<DeviceChoice> _trackers = new();
+    private readonly StringBuilder _sessionLog = new();
     private readonly DispatcherTimer _pollTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private bool _busy, _polling, _suppressSelection, _initialized;
+    private bool _steamVrConnected, _connectionStateKnown;
     private bool _showDashboard;
-    private bool _returnToDashboardAfterCalibration;
+    private bool _setupReentry;
+    private bool _stepProgressInitialized;
     private int _step;
+    private float _stepProgressTarget;
     private string _leftController = "", _rightController = "", _leftTracker = "", _rightTracker = "";
     private string _leftTrackerState = "disconnected", _rightTrackerState = "disconnected";
     private string _leftControllerState = "disconnected", _rightControllerState = "disconnected";
@@ -39,7 +45,7 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "Hand Tracker Override Bridge";
+        Title = UiText.WindowTitle;
         ApplyDarkTitleBar();
         try { InitializeComponent(); }
         catch (Exception e)
@@ -48,6 +54,8 @@ public partial class MainWindow : Window
             throw;
         }
         ApplyDarkTitleBar();
+        AppWindow.GetFromWindowId(Win32Interop.GetWindowIdFromWindow(WindowNative.GetWindowHandle(this)))
+            .SetIcon(Path.Combine(AppContext.BaseDirectory, "TeToraLink.ico"));
         ControllerCombo.ItemsSource = _controllers;
         ControllerCombo.DisplayMemberPath = nameof(DeviceChoice.Label);
         ControllerCombo.SelectedValuePath = nameof(DeviceChoice.Serial);
@@ -55,7 +63,9 @@ public partial class MainWindow : Window
         TrackerCombo.DisplayMemberPath = nameof(DeviceChoice.Label);
         TrackerCombo.SelectedValuePath = nameof(DeviceChoice.Serial);
         RootGrid.Loaded += MainWindow_Loaded;
-        Closed += (_, _) => _pollTimer.Stop();
+        StepProgressTrack.Loaded += (_, _) => SetStepProgress(animate: false);
+        AppendLog(UiText.AppStarted, UiText.AppStartedDetails);
+        Closed += (_, _) => { AppendLog(UiText.AppClosed); _pollTimer.Stop(); };
         _pollTimer.Tick += async (_, _) => await RefreshFromSteamVrAsync();
     }
 
@@ -85,7 +95,9 @@ public partial class MainWindow : Window
     private string CurrentTracker => _step is 0 or 1 or 2 ? _leftTracker : _rightTracker;
     private bool IsLeftStep => _step <= 2;
 
-    private async Task<HelperResult> RunHelperAsync(params string[] arguments)
+    private Task<HelperResult> RunHelperAsync(params string[] arguments) => RunHelperAsync(null, arguments);
+
+    private async Task<HelperResult> RunHelperAsync(TimeSpan? timeout, params string[] arguments)
     {
         var executable = Path.Combine(AppContext.BaseDirectory, "bridge_setup.exe");
         var start = new ProcessStartInfo(executable)
@@ -104,7 +116,14 @@ public partial class MainWindow : Window
             process.Start();
             var stdout = process.StandardOutput.ReadToEndAsync();
             var stderr = process.StandardError.ReadToEndAsync();
-            await process.WaitForExitAsync();
+            var waitTask = process.WaitForExitAsync();
+            if (timeout is { } limit && await Task.WhenAny(waitTask, Task.Delay(limit)) != waitTask)
+            {
+                try { process.Kill(entireProcessTree: true); } catch { }
+                await waitTask;
+                return new HelperResult(1, string.Format(UiText.HandoffTimeout, limit.TotalSeconds) + (await stdout) + (await stderr));
+            }
+            await waitTask;
             return new HelperResult(process.ExitCode, (await stdout) + (await stderr));
         }
         catch (Exception ex)
@@ -113,19 +132,40 @@ public partial class MainWindow : Window
         }
     }
 
+    private void AppendLog(string title, string? details = null)
+    {
+        var timestamp = DateTime.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture);
+        _sessionLog.Append('[').Append(timestamp).Append("] ").AppendLine(title);
+        if (!string.IsNullOrWhiteSpace(details))
+        {
+            foreach (var line in details.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries))
+                _sessionLog.Append('[').Append(timestamp).Append("] ").AppendLine(line.TrimEnd('\r'));
+        }
+        LogText.Text = _sessionLog.ToString();
+    }
+
+    private void AppendHelperResult(string title, HelperResult result) =>
+        AppendLog($"{title} ({(result.ExitCode == 0 ? UiText.Success : UiText.Failure)})",
+            result.ExitCode == 0 ? null : result.Output);
+
     private async Task RefreshFromSteamVrAsync()
     {
         if (_busy || _polling || ControllerCombo.IsDropDownOpen || TrackerCombo.IsDropDownOpen) return;
         _polling = true;
         try
         {
-            var snapshot = await RunHelperAsync("--ui-refresh");
-            var allOutput = snapshot.Output;
+            var snapshot = await RunHelperAsync(TimeSpan.FromSeconds(5), "--ui-refresh");
             ApplyDeviceList(snapshot.Output, connected: snapshot.ExitCode == 0);
             var connected = snapshot.ExitCode == 0;
             ApplyStatus(snapshot.Output, connected);
-            ConnectionText.Text = connected ? "SteamVR 接続中" : "SteamVR 未接続";
-            if (!connected && !_initialized) LogText.Text = allOutput.Trim();
+            if (!connected)
+                _leftTrackerState = _rightTrackerState = _leftControllerState = _rightControllerState = "disconnected";
+            if (!_connectionStateKnown || connected != _steamVrConnected)
+            {
+                AppendLog(connected ? UiText.SteamVrConnected : UiText.SteamVrDisconnected, connected ? null : snapshot.Output);
+                _steamVrConnected = connected;
+                _connectionStateKnown = true;
+            }
             UpdatePage();
         }
         finally { _polling = false; }
@@ -215,6 +255,7 @@ public partial class MainWindow : Window
         if (_suppressSelection || ControllerCombo.SelectedValue is not string serial) return;
         if (IsLeftStep) { _leftController = serial; _leftCalibrated = false; }
         else { _rightController = serial; _rightCalibrated = false; }
+        AppendLog(string.Format(UiText.ControllerSelected, IsLeftStep ? UiText.LeftHand : UiText.RightHand), serial);
         UpdatePage();
     }
 
@@ -223,7 +264,8 @@ public partial class MainWindow : Window
         if (_suppressSelection || TrackerCombo.SelectedValue is not string serial) return;
         if (IsLeftStep) { _leftTracker = serial; _leftCalibrated = false; }
         else { _rightTracker = serial; _rightCalibrated = false; }
-        DetectionStatus.Text = "選択中: " + (_trackers.FirstOrDefault(d => d.Serial == serial)?.Label ?? serial);
+        AppendLog(string.Format(UiText.TrackerSelected, IsLeftStep ? UiText.LeftHand : UiText.RightHand), serial);
+        DetectionStatus.Text = string.Format(UiText.Selected, _trackers.FirstOrDefault(d => d.Serial == serial)?.Label ?? serial);
         UpdatePage();
     }
 
@@ -232,11 +274,11 @@ public partial class MainWindow : Window
         var sideController = CurrentController;
         if (string.IsNullOrWhiteSpace(sideController)) return;
         SetBusy(true);
-        DetectionStatus.Text = "検知中です。トラッカーを振ってください…";
+        DetectionStatus.Text = UiText.DetectingTracker;
         var excludedTracker = IsLeftStep ? _rightTracker : _leftTracker;
         var result = await RunHelperAsync("--detect-tracker", sideController, excludedTracker);
         SetBusy(false);
-        LogText.Text = result.Output;
+        AppendHelperResult(UiText.FindAutomatically, result);
         var marker = result.Output.IndexOf("AUTO_DETECT|", StringComparison.Ordinal);
         if (result.ExitCode == 0 && marker >= 0)
         {
@@ -249,12 +291,12 @@ public partial class MainWindow : Window
                 _suppressSelection = true;
                 TrackerCombo.SelectedValue = serial;
                 _suppressSelection = false;
-                DetectionStatus.Text = "検出しました: " + (_trackers.FirstOrDefault(d => d.Serial == serial)?.Label ?? serial);
+                DetectionStatus.Text = string.Format(UiText.TrackerDetected, _trackers.FirstOrDefault(d => d.Serial == serial)?.Label ?? serial);
             }
         }
         else
         {
-            DetectionStatus.Text = "検知できませんでした。トラッカーを振るか、一覧から選択してください。";
+            DetectionStatus.Text = UiText.TrackerNotDetected;
         }
         UpdatePage();
     }
@@ -266,51 +308,41 @@ public partial class MainWindow : Window
 
     private async Task CalibrateSideAsync(string side)
     {
+        var onDashboard = _showDashboard;
+        var sideName = side == "left" ? UiText.LeftHand : UiText.RightHand;
+        AppendLog(string.Format(UiText.CalibrationStarted, sideName));
         SetBusy(true);
-        CalibrationStatus.Text = "キャリブレーション中…";
+        SetCalibrationMessage(onDashboard, string.Format(UiText.Calibrating, sideName));
+        UpdatePage();
         var result = await RunHelperAsync("--calibrate-" + side);
         SetBusy(false);
-        LogText.Text = result.Output;
+        AppendHelperResult(string.Format(UiText.CalibrationFinished, sideName), result);
+        var failureMessage = result.Output.Contains("did not provide valid tracker and controller poses", StringComparison.Ordinal) ||
+                             result.Output.Contains("independent controller tracking did not resume", StringComparison.Ordinal)
+            ? UiText.TrackingDidNotResume
+            : UiText.CalibrationFailed;
         if (result.ExitCode == 0)
         {
-            if (IsLeftStep) _leftCalibrated = true; else _rightCalibrated = true;
-            CalibrationStatus.Text = CalibrationSummary(result.Output);
-            DashboardMessage.Text = CalibrationStatus.Text;
+            if (side == "left") _leftCalibrated = true; else _rightCalibrated = true;
+            SetCalibrationMessage(onDashboard, UiText.CalibrationCompleteSummary);
         }
         else
         {
-            CalibrationStatus.Text = "キャリブレーションできませんでした。ログで原因を確認してください。";
-            DashboardMessage.Text = CalibrationStatus.Text;
+            SetCalibrationMessage(onDashboard, failureMessage);
         }
         await RefreshFromSteamVrAsync();
         UpdatePage();
-        if (result.ExitCode == 0) CalibrationStatus.Text = CalibrationSummary(result.Output);
-        else CalibrationStatus.Text = "キャリブレーションできませんでした。ログで原因を確認してください。";
     }
 
-    private static string CalibrationSummary(string output)
+    private void SetCalibrationMessage(bool onDashboard, string message)
     {
-        var match = Regex.Match(output,
-            @"change from prior baseline: ([^,]+), ([^,]+), ([^ ]+) m; rotation change from prior baseline: ([^ ]+) deg");
-        if (!match.Success) return "キャリブレーション完了。結果をログで確認してください。";
-        var xyz = new double[4];
-        for (var i = 0; i < xyz.Length; i++)
-            if (!double.TryParse(match.Groups[i + 1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out xyz[i]))
-                return "キャリブレーション完了。結果をログで確認してください。";
-        var positionChangeCm = Math.Sqrt(xyz[0] * xyz[0] + xyz[1] * xyz[1] + xyz[2] * xyz[2]) * 100.0;
-        return $"キャリブレーション完了。基準位置の変化 {positionChangeCm:0.00} cm、回転の変化 {xyz[3]:0.00}°。結果を確認して「次へ」へ進んでください。";
+        if (onDashboard) DashboardMessage.Text = message;
+        else CalibrationStatus.Text = message;
     }
 
     private async void NextButton_Click(object sender, RoutedEventArgs e)
     {
         if (_step == 6) { _showDashboard = true; UpdatePage(); return; }
-        if (_returnToDashboardAfterCalibration && _step is 2 or 5)
-        {
-            _returnToDashboardAfterCalibration = false;
-            _showDashboard = true;
-            UpdatePage();
-            return;
-        }
         if (_step is 0 or 3)
         {
             if (string.IsNullOrWhiteSpace(CurrentController)) return;
@@ -321,8 +353,7 @@ public partial class MainWindow : Window
         if (_step is 1 or 4)
         {
             if (string.IsNullOrWhiteSpace(CurrentTracker)) return;
-            if (_step == 1) await SaveSourcesAsync(_leftTracker, _rightTracker, _leftController, _rightController, true);
-            else await SaveSourcesAsync(_leftTracker, _rightTracker, _leftController, _rightController, false);
+            await SaveSourcesAsync(_leftTracker, _rightTracker, _leftController, _rightController, _step == 1);
             return;
         }
         if (_step is 2 or 5)
@@ -338,9 +369,9 @@ public partial class MainWindow : Window
         SetBusy(true);
         var result = await RunHelperAsync("--set-sources", leftTracker, rightTracker, leftController, rightController);
         SetBusy(false);
-        LogText.Text = result.Output;
+        AppendHelperResult(UiText.SaveDeviceSelection, result);
         if (result.ExitCode == 0) _step = leftSide ? 2 : 5;
-        else DetectionStatus.Text = "選択を保存できませんでした。ログを確認してください。";
+        else DetectionStatus.Text = UiText.DeviceSelectionSaveFailed;
         await RefreshFromSteamVrAsync();
         UpdatePage();
     }
@@ -348,15 +379,38 @@ public partial class MainWindow : Window
     private void BackButton_Click(object sender, RoutedEventArgs e)
     {
         if (_busy || _step <= 0) return;
-        if (_returnToDashboardAfterCalibration && _step is 2 or 5)
-        {
-            _returnToDashboardAfterCalibration = false;
-            _showDashboard = true;
-            UpdatePage();
-            return;
-        }
         _step--;
         UpdatePage();
+    }
+
+    private void SetStepProgress(bool animate = true)
+    {
+        var target = (_step + 1) / 7f;
+        var visual = ElementCompositionPreview.GetElementVisual(StepProgressFill);
+        visual.CenterPoint = Vector3.Zero;
+
+        if (!animate || !_stepProgressInitialized)
+        {
+            visual.StopAnimation(nameof(visual.Scale));
+            _stepProgressTarget = target;
+            visual.Scale = new Vector3(target, 1f, 1f);
+            _stepProgressInitialized = true;
+            return;
+        }
+
+        if (Math.Abs(target - _stepProgressTarget) < 0.0001f) return;
+
+        // Animate the rendered scale on the composition thread. A DispatcherTimer
+        // updates at most once per UI frame and can look uneven under load.
+        var current = visual.Scale.X;
+        visual.StopAnimation(nameof(visual.Scale));
+        _stepProgressTarget = target;
+        var animation = visual.Compositor.CreateVector3KeyFrameAnimation();
+        animation.Duration = TimeSpan.FromMilliseconds(240);
+        animation.InsertKeyFrame(0f, new Vector3(current, 1f, 1f));
+        animation.InsertKeyFrame(1f, new Vector3(target, 1f, 1f),
+            visual.Compositor.CreateCubicBezierEasingFunction(new Vector2(0.25f, 0.1f), new Vector2(0.25f, 1f)));
+        visual.StartAnimation(nameof(visual.Scale), animation);
     }
 
     private async void OverrideButton_Click(object sender, RoutedEventArgs e) =>
@@ -367,7 +421,7 @@ public partial class MainWindow : Window
         SetBusy(true);
         var result = await RunHelperAsync(command);
         SetBusy(false);
-        LogText.Text = result.Output;
+        AppendHelperResult(command == "--enable-overrides" ? UiText.OverrideEnabled : UiText.OverrideDisabled, result);
         _overrideError = result.ExitCode != 0;
         await RefreshFromSteamVrAsync();
         UpdatePage();
@@ -381,12 +435,13 @@ public partial class MainWindow : Window
         DashboardOverrideButton.IsEnabled = !busy;
         LeftRecalibrateButton.IsEnabled = LeftOffsetButton.IsEnabled = RightRecalibrateButton.IsEnabled = RightOffsetButton.IsEnabled = !busy;
         DashboardSetupButton.IsEnabled = DashboardCloseButton.IsEnabled = !busy;
-        NextButton.IsEnabled = BackButton.IsEnabled = !busy;
+        DashboardReturnButton.IsEnabled = NextButton.IsEnabled = BackButton.IsEnabled = !busy;
     }
 
     private void DashboardSetupButton_Click(object sender, RoutedEventArgs e)
     {
-        _returnToDashboardAfterCalibration = false;
+        AppendLog(UiText.SetupStarted);
+        _setupReentry = true;
         _showDashboard = false;
         _step = 0;
         UpdatePage();
@@ -394,23 +449,74 @@ public partial class MainWindow : Window
 
     private void DashboardCloseButton_Click(object sender, RoutedEventArgs e) => Close();
 
+    private void DashboardReturnButton_Click(object sender, RoutedEventArgs e)
+    {
+        _showDashboard = true;
+        UpdatePage();
+    }
+
     private void LogToggle_Click(object sender, RoutedEventArgs e)
     {
         var show = LogText.Visibility != Visibility.Visible;
         LogText.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        LogToggle.Content = show ? "ログを隠す" : "ログを表示";
+        LogToggle.Content = show ? UiText.HideLog : UiText.ShowLog;
     }
 
-    private void LeftRecalibrateButton_Click(object sender, RoutedEventArgs e) => OpenCalibrationStep("left");
-    private void RightRecalibrateButton_Click(object sender, RoutedEventArgs e) => OpenCalibrationStep("right");
-
-    private void OpenCalibrationStep(string side)
+    private async void DiagnosticReportButton_Click(object sender, RoutedEventArgs e)
     {
-        _returnToDashboardAfterCalibration = true;
-        _showDashboard = false;
-        _step = side == "left" ? 2 : 5;
-        UpdatePage();
+        var consent = new ContentDialog
+        {
+            Title = UiText.DiagnosticReportQuestion,
+            Content = UiText.DiagnosticReportPrivacy,
+            PrimaryButtonText = UiText.ChooseSaveLocation,
+            CloseButtonText = UiText.Cancel,
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = RootGrid.XamlRoot
+        };
+        if (await consent.ShowAsync() != ContentDialogResult.Primary) return;
+
+        var picker = new FileSavePicker
+        {
+            SuggestedFileName = $"TeToraLink-diagnostics-{DateTime.Now:yyyyMMdd-HHmmss}",
+            SuggestedStartLocation = PickerLocationId.DocumentsLibrary
+        };
+        picker.FileTypeChoices.Add("ZIP archive", new List<string> { ".zip" });
+        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+        var destination = await picker.PickSaveFileAsync();
+        if (destination is null) return;
+
+        DiagnosticReportButton.IsEnabled = false;
+        try
+        {
+            AppendLog(UiText.ReportCreated);
+            var history = _sessionLog.ToString();
+            var appVersion = GetType().Assembly.GetName().Version;
+            await Task.Run(() => DiagnosticReportWriter.CreateArchive(destination.Path, history, appVersion));
+            AppendLog(UiText.ReportSaved, destination.Path);
+            await new ContentDialog
+            {
+                Title = UiText.ReportSavedTitle,
+                Content = UiText.ReportSavedMessage,
+                CloseButtonText = UiText.Close,
+                XamlRoot = RootGrid.XamlRoot
+            }.ShowAsync();
+        }
+        catch (Exception ex)
+        {
+            AppendLog(UiText.ReportSaveFailed, ex.Message);
+            await new ContentDialog
+            {
+                Title = UiText.ReportSaveFailedTitle,
+                Content = string.Format(UiText.ReportSaveFailedMessage, ex.Message),
+                CloseButtonText = UiText.Close,
+                XamlRoot = RootGrid.XamlRoot
+            }.ShowAsync();
+        }
+        finally { DiagnosticReportButton.IsEnabled = true; }
     }
+
+    private async void LeftRecalibrateButton_Click(object sender, RoutedEventArgs e) => await CalibrateSideAsync("left");
+    private async void RightRecalibrateButton_Click(object sender, RoutedEventArgs e) => await CalibrateSideAsync("right");
 
     private async void LeftOffsetButton_Click(object sender, RoutedEventArgs e) => await EditOffsetAsync("left");
     private async void RightOffsetButton_Click(object sender, RoutedEventArgs e) => await EditOffsetAsync("right");
@@ -427,8 +533,9 @@ public partial class MainWindow : Window
         SetBusy(true);
         var result = await RunHelperAsync(args);
         SetBusy(false);
-        LogText.Text = result.Output;
-        DashboardMessage.Text = result.ExitCode == 0 ? $"{(side == "left" ? "左手" : "右手")}の追加補正を保存しました。" : "保存できませんでした。ログを確認してください。";
+        var sideName = side == "left" ? UiText.LeftHand : UiText.RightHand;
+        AppendHelperResult(string.Format(UiText.OffsetSaved, sideName), result);
+        DashboardMessage.Text = result.ExitCode == 0 ? string.Format(UiText.AdjustmentSaved, sideName) : UiText.SaveFailedCheckLog;
         await RefreshFromSteamVrAsync();
         UpdatePage();
     }
@@ -439,27 +546,28 @@ public partial class MainWindow : Window
     private void UpdatePage()
     {
         DashboardPage.Visibility = _showDashboard ? Visibility.Visible : Visibility.Collapsed;
+        DashboardSetupButton.Visibility = _showDashboard ? Visibility.Visible : Visibility.Collapsed;
         ProgressArea.Visibility = _showDashboard ? Visibility.Collapsed : Visibility.Visible;
         NavigationArea.Visibility = _showDashboard ? Visibility.Collapsed : Visibility.Visible;
         ControllerPage.Visibility = !_showDashboard && _step is 0 or 3 ? Visibility.Visible : Visibility.Collapsed;
         TrackerPage.Visibility = !_showDashboard && _step is 1 or 4 ? Visibility.Visible : Visibility.Collapsed;
         CalibrationPage.Visibility = !_showDashboard && _step is 2 or 5 ? Visibility.Visible : Visibility.Collapsed;
         FinalPage.Visibility = !_showDashboard && _step == 6 ? Visibility.Visible : Visibility.Collapsed;
-        StepCounter.Text = $"ステップ {_step + 1} / 7";
-        StepProgress.Value = _step + 1;
-        ControllerTitle.Text = IsLeftStep ? "左手のコントローラー" : "右手のコントローラー";
-        TrackerTitle.Text = IsLeftStep ? "左手のトラッカー" : "右手のトラッカー";
+        StepCounter.Text = string.Format(UiText.StepCounter, _step + 1);
+        SetStepProgress();
+        ControllerTitle.Text = IsLeftStep ? UiText.ControllerTitleLeft : UiText.ControllerTitleRight;
+        TrackerTitle.Text = IsLeftStep ? UiText.TrackerTitleLeft : UiText.TrackerTitleRight;
         var controllerChoice = CurrentControllerList.FirstOrDefault(d => d.Serial == CurrentController);
-        DetectionController.Text = "コントローラー　" + (controllerChoice?.Label ?? CurrentController);
+        DetectionController.Text = string.Format(UiText.ControllerWithDevice, controllerChoice?.Label ?? CurrentController);
         if (_step is 1 or 4 && (IsLeftStep ? _leftTracker : _rightTracker).Length == 0)
-            DetectionStatus.Text = "検知中はトラッカーを振ってください。";
+            DetectionStatus.Text = UiText.TrackerDetectionInstruction;
         else if (_step is 1 or 4 && !string.IsNullOrEmpty(CurrentTracker))
-            DetectionStatus.Text = "選択中: " + (CurrentTrackerList.FirstOrDefault(d => d.Serial == CurrentTracker)?.Label ?? CurrentTracker);
-        CalibrationTitle.Text = IsLeftStep ? "左手のキャリブレーション" : "右手のキャリブレーション";
-        CalibrationTracker.Text = "トラッカー　" + (IsLeftStep ? _leftTracker : _rightTracker);
-        CalibrationController.Text = "コントローラー　" + (IsLeftStep ? _leftController : _rightController);
+            DetectionStatus.Text = string.Format(UiText.Selected, CurrentTrackerList.FirstOrDefault(d => d.Serial == CurrentTracker)?.Label ?? CurrentTracker);
+        CalibrationTitle.Text = IsLeftStep ? UiText.CalibrationTitleLeft : UiText.CalibrationTitleRight;
+        CalibrationTracker.Text = string.Format(UiText.TrackerWithDevice, IsLeftStep ? _leftTracker : _rightTracker);
+        CalibrationController.Text = string.Format(UiText.ControllerWithDevice, IsLeftStep ? _leftController : _rightController);
         var calibrated = IsLeftStep ? _leftCalibrated : _rightCalibrated;
-        CalibrationStatus.Text = calibrated ? "キャリブレーション済み" : "未実施";
+        CalibrationStatus.Text = calibrated ? UiText.Calibrated : UiText.NotCalibrated;
         var usedControllers = IsLeftStep ? _rightController : _leftController;
         _suppressSelection = true;
         _controllers.Clear();
@@ -471,43 +579,44 @@ public partial class MainWindow : Window
         TrackerCombo.SelectedValue = CurrentTracker;
         _suppressSelection = false;
         BackButton.Visibility = _step == 0 ? Visibility.Collapsed : Visibility.Visible;
-        NextButton.Content = _returnToDashboardAfterCalibration && _step is 2 or 5
-            ? "ダッシュボードへ戻る" : _step == 6 ? "ダッシュボードへ" : "次へ";
+        NextButton.Content = _step == 6 ? UiText.DashboardNavigation : UiText.Next;
+        DashboardReturnButton.Visibility = _setupReentry && _step != 6 ? Visibility.Visible : Visibility.Collapsed;
         NextButton.Visibility = Visibility.Visible;
         NextButton.IsEnabled = !_busy && (_step == 6 || ((_step is 0 or 3) ? !string.IsNullOrEmpty(CurrentController)
             : (_step is 1 or 4) ? !string.IsNullOrEmpty(CurrentTracker)
             : (_step is 2 or 5) && calibrated));
         DetectButton.IsEnabled = !_busy && !string.IsNullOrEmpty(CurrentController);
         CalibrateButton.IsEnabled = !_busy && !string.IsNullOrEmpty(CurrentTracker) && !string.IsNullOrEmpty(CurrentController);
-        FinalLeft.Text = "左手　" + _leftTracker;
-        FinalRight.Text = "右手　" + _rightTracker;
-        OverrideButton.Content = _overrideEnabled ? "上書きを解除" : "上書きを有効にする";
+        FinalLeft.Text = UiText.LeftHand + "　" + _leftTracker;
+        FinalRight.Text = UiText.RightHand + "　" + _rightTracker;
+        OverrideButton.Content = _overrideEnabled ? UiText.DisableOverride : UiText.EnableOverride;
         DashboardOverrideButton.Content = OverrideButton.Content;
-        DashboardLeftTracker.Text = "トラッカー　" + DashboardDeviceLabel("T", _leftTracker) + " · " + StateLabel(_leftTrackerState);
-        DashboardLeftController.Text = "コントローラー　" + DashboardDeviceLabel("C", _leftController) + " · " + StateLabel(_leftControllerState);
-        DashboardLeftCalibration.Text = _leftCalibrated ? "キャリブレーション済み" : "未実施";
-        DashboardRightTracker.Text = "トラッカー　" + DashboardDeviceLabel("T", _rightTracker) + " · " + StateLabel(_rightTrackerState);
-        DashboardRightController.Text = "コントローラー　" + DashboardDeviceLabel("C", _rightController) + " · " + StateLabel(_rightControllerState);
-        DashboardRightCalibration.Text = _rightCalibrated ? "キャリブレーション済み" : "未実施";
-        LeftRecalibrateButton.IsEnabled = !_busy && !string.IsNullOrWhiteSpace(_leftTracker) && !string.IsNullOrWhiteSpace(_leftController);
-        RightRecalibrateButton.IsEnabled = !_busy && !string.IsNullOrWhiteSpace(_rightTracker) && !string.IsNullOrWhiteSpace(_rightController);
-        LeftOffsetButton.IsEnabled = !_busy && _leftCalibrated;
-        RightOffsetButton.IsEnabled = !_busy && _rightCalibrated;
+        DashboardLeftTracker.Text = UiText.TrackerLabel + "　" + DashboardDeviceLabel("T", _leftTracker) + " · " + StateLabel(_leftTrackerState);
+        DashboardLeftController.Text = UiText.ControllerLabel + "　" + DashboardDeviceLabel("C", _leftController) + " · " + StateLabel(_leftControllerState);
+        DashboardLeftCalibration.Text = _leftCalibrated ? UiText.Calibrated : UiText.NotCalibrated;
+        DashboardRightTracker.Text = UiText.TrackerLabel + "　" + DashboardDeviceLabel("T", _rightTracker) + " · " + StateLabel(_rightTrackerState);
+        DashboardRightController.Text = UiText.ControllerLabel + "　" + DashboardDeviceLabel("C", _rightController) + " · " + StateLabel(_rightControllerState);
+        DashboardRightCalibration.Text = _rightCalibrated ? UiText.Calibrated : UiText.NotCalibrated;
+        LeftRecalibrateButton.IsEnabled = !_busy && _steamVrConnected && !string.IsNullOrWhiteSpace(_leftTracker) && !string.IsNullOrWhiteSpace(_leftController);
+        RightRecalibrateButton.IsEnabled = !_busy && _steamVrConnected && !string.IsNullOrWhiteSpace(_rightTracker) && !string.IsNullOrWhiteSpace(_rightController);
+        LeftOffsetButton.IsEnabled = !_busy && _steamVrConnected && _leftCalibrated;
+        RightOffsetButton.IsEnabled = !_busy && _steamVrConnected && _rightCalibrated;
+        DashboardOverrideButton.IsEnabled = !_busy && _steamVrConnected;
         FinalInstruction.Text = _overrideError
-            ? "切替できませんでした。ログを開いて内容を確認してください。"
-            : "トラッカーの姿勢を、左右の手に上書きします。";
+            ? UiText.SwitchFailed
+            : UiText.OverrideInstruction;
     }
 
     private string DashboardDeviceLabel(string type, string serial)
     {
-        if (string.IsNullOrWhiteSpace(serial)) return "未選択";
+        if (string.IsNullOrWhiteSpace(serial)) return UiText.Unselected;
         var device = (type == "T" ? CurrentTrackerList : CurrentControllerList).FirstOrDefault(d => d.Serial == serial);
         return device is null ? serial : $"{device.Model} ({serial})";
     }
 
     private static string StateLabel(string state) => state switch
     {
-        "tracking" => "追跡中", "disconnected" => "未接続", "pose_invalid" => "追跡待ち", _ => state
+        "tracking" => UiText.Tracking, "disconnected" => UiText.Disconnected, "pose_invalid" => UiText.WaitingForTracking, _ => state
     };
 
     private List<DeviceChoice> CurrentControllerList { get; set; } = new();

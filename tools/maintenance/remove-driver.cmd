@@ -1,6 +1,6 @@
 @echo off
 setlocal
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\remove-driver.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\remove-driver.ps1"
 if errorlevel 1 goto remove_failed
 echo.
 echo All driver registrations removed. Restart SteamVR to unload it.

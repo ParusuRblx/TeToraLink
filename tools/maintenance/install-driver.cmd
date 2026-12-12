@@ -1,6 +1,6 @@
 @echo off
 setlocal
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\install-driver.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\install-driver.ps1"
 if errorlevel 1 goto install_failed
 echo.
 echo Driver registration updated. Restart SteamVR to load it.

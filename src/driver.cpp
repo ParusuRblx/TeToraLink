@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <string>
 #include <sstream>
 #include "pose_math.h"
@@ -52,16 +53,20 @@ class VirtualTracker final : public vr::ITrackedDeviceServerDriver {
     const auto container = vr::VRProperties()->TrackedDeviceToPropertyContainer(objectId);
     vr::VRProperties()->SetStringProperty(container, vr::Prop_SerialNumber_String, serial_);
     vr::VRProperties()->SetStringProperty(container, vr::Prop_ModelNumber_String, "HTOB Virtual Hand Tracker");
-    vr::VRProperties()->SetStringProperty(container, vr::Prop_ManufacturerName_String, "Hand Tracker Override Bridge");
+    vr::VRProperties()->SetStringProperty(container, vr::Prop_ManufacturerName_String, "TeTora Link");
     vr::VRProperties()->SetStringProperty(container, vr::Prop_RenderModelName_String, "generic_tracker");
     vr::VRProperties()->SetBoolProperty(container, vr::Prop_WillDriftInYaw_Bool, false);
     sourceSerial_ = Setting(sourceSetting_);
+    sourceIndex_ = vr::k_unTrackedDeviceIndexInvalid;
     Log((std::string("Activated ") + label_ + " virtual tracker; source serial=" +
          (sourceSerial_.empty() ? "<unset>" : sourceSerial_)).c_str());
     return vr::VRInitError_None;
   }
 
-  void Deactivate() override { index_ = vr::k_unTrackedDeviceIndexInvalid; }
+  void Deactivate() override {
+    index_ = vr::k_unTrackedDeviceIndexInvalid;
+    sourceIndex_ = vr::k_unTrackedDeviceIndexInvalid;
+  }
   void EnterStandby() override {}
   void* GetComponent(const char*) override { return nullptr; }
   void DebugRequest(const char*, char* response, uint32_t size) override {
@@ -71,9 +76,17 @@ class VirtualTracker final : public vr::ITrackedDeviceServerDriver {
 
   void Update(const std::array<vr::TrackedDevicePose_t, kDeviceCount>& poses) {
     if (index_ == vr::k_unTrackedDeviceIndexInvalid) return;
+    const auto pauseUntil = SettingInt(std::string(label_) + "_calibration_pause_until");
+    const auto nowUnix = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+    if (pauseUntil > 0 && static_cast<std::time_t>(pauseUntil) > nowUnix) {
+      SetStatus("temporarily paused for calibration");
+      InvalidatePose();
+      return;
+    }
     const auto configuredSerial = Setting(sourceSetting_);
     if (configuredSerial != sourceSerial_) {
       sourceSerial_ = configuredSerial;
+      sourceIndex_ = vr::k_unTrackedDeviceIndexInvalid;
       hasLastGoodPose_ = false;
       lastGoodPoseTime_ = {};
       Log((std::string(label_) + " source serial changed to " + (sourceSerial_.empty() ? "<unset>" : sourceSerial_)).c_str());
@@ -128,12 +141,23 @@ class VirtualTracker final : public vr::ITrackedDeviceServerDriver {
           SettingFloat(std::string(label_) + "_adjustment_qx"),
           SettingFloat(std::string(label_) + "_adjustment_qy"),
           SettingFloat(std::string(label_) + "_adjustment_qz")});
-      std::ostringstream config;
-      config << label_ << " pose config: controller=" << configuredControllerSerial
-             << ", source=" << sourceSerial_ << ", calibration XYZ(m)="
-             << calibrationOffset.position.x << "," << calibrationOffset.position.y << "," << calibrationOffset.position.z
-             << ", adjustment XYZ(m)=" << additionalOffset.position.x << "," << additionalOffset.position.y << "," << additionalOffset.position.z;
-      if (config.str() != lastCalibrationLog_) { lastCalibrationLog_ = config.str(); Log(lastCalibrationLog_.c_str()); }
+      const std::array<double, 6> loggedPositions{
+          calibrationOffset.position.x, calibrationOffset.position.y, calibrationOffset.position.z,
+          additionalOffset.position.x, additionalOffset.position.y, additionalOffset.position.z};
+      if (!hasLoggedPoseConfig_ || configuredControllerSerial != lastLoggedControllerSerial_ ||
+          sourceSerial_ != lastLoggedSourceSerial_ || loggedPositions != lastLoggedPositions_) {
+        std::ostringstream config;
+        config << label_ << " pose config: controller=" << configuredControllerSerial
+               << ", source=" << sourceSerial_ << ", calibration XYZ(m)="
+               << calibrationOffset.position.x << "," << calibrationOffset.position.y << "," << calibrationOffset.position.z
+               << ", adjustment XYZ(m)=" << additionalOffset.position.x << "," << additionalOffset.position.y << "," << additionalOffset.position.z;
+        const auto message = config.str();
+        Log(message.c_str());
+        lastLoggedControllerSerial_ = configuredControllerSerial;
+        lastLoggedSourceSerial_ = sourceSerial_;
+        lastLoggedPositions_ = loggedPositions;
+        hasLoggedPoseConfig_ = true;
+      }
       SetStatus("source tracking; calibration and additional adjustment active");
     } else if (calibrated && !calibrationSerial.empty()) {
       SetStatus("calibration source mismatch; offset disabled");
@@ -227,13 +251,27 @@ class VirtualTracker final : public vr::ITrackedDeviceServerDriver {
   vr::TrackedDeviceIndex_t FindSource() {
     if (sourceSerial_.empty()) return vr::k_unTrackedDeviceIndexInvalid;
     if (vr::VRProperties() == nullptr) return vr::k_unTrackedDeviceIndexInvalid;
+    // Reuse the prior runtime index when it still maps to the configured serial.
+    // A reconnect or index reassignment falls through to a fresh scan.
+    if (sourceIndex_ != vr::k_unTrackedDeviceIndexInvalid) {
+      const auto container = vr::VRProperties()->TrackedDeviceToPropertyContainer(sourceIndex_);
+      if (container != vr::k_ulInvalidPropertyContainer) {
+        vr::ETrackedPropertyError error = vr::TrackedProp_Success;
+        const auto serial = vr::VRProperties()->GetStringProperty(container, vr::Prop_SerialNumber_String, &error);
+        if (error == vr::TrackedProp_Success && serial == sourceSerial_) return sourceIndex_;
+      }
+      sourceIndex_ = vr::k_unTrackedDeviceIndexInvalid;
+    }
     // Properties supply the stable serial-to-runtime-index association; never fall back to a different device.
     for (uint32_t i = 0; i < kDeviceCount; ++i) {
       auto container = vr::VRProperties()->TrackedDeviceToPropertyContainer(i);
       if (container == vr::k_ulInvalidPropertyContainer) continue;
       vr::ETrackedPropertyError error = vr::TrackedProp_Success;
       auto serial = vr::VRProperties()->GetStringProperty(container, vr::Prop_SerialNumber_String, &error);
-      if (error == vr::TrackedProp_Success && serial == sourceSerial_) return i;
+      if (error == vr::TrackedProp_Success && serial == sourceSerial_) {
+        sourceIndex_ = i;
+        return i;
+      }
     }
     return vr::k_unTrackedDeviceIndexInvalid;
   }
@@ -243,7 +281,11 @@ class VirtualTracker final : public vr::ITrackedDeviceServerDriver {
   const char* label_;
   std::string sourceSerial_;
   std::string status_;
-  std::string lastCalibrationLog_;
+  std::string lastLoggedControllerSerial_;
+  std::string lastLoggedSourceSerial_;
+  std::array<double, 6> lastLoggedPositions_{};
+  bool hasLoggedPoseConfig_ = false;
+  vr::TrackedDeviceIndex_t sourceIndex_ = vr::k_unTrackedDeviceIndexInvalid;
   vr::TrackedDeviceIndex_t index_ = vr::k_unTrackedDeviceIndexInvalid;
   vr::DriverPose_t pose_{};
   vr::DriverPose_t lastGoodPose_{};
@@ -262,7 +304,7 @@ class Provider final : public vr::IServerTrackedDeviceProvider {
       Log("Failed to register one or more virtual trackers");
       return vr::VRInitError_Driver_Failed;
     }
-    Log("Hand Tracker Override Bridge initialized");
+    Log("TeTora Link initialized");
     return vr::VRInitError_None;
   }
   void Cleanup() override {

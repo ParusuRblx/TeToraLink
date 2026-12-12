@@ -38,22 +38,18 @@ try {
   $registered = @(Get-RegisteredDrivers $registrar | Where-Object { $_.Name -ceq $driverName })
   $sameRoot = @($registered | Where-Object { (Normalize-Path $_.Path) -ieq $driverRoot })
 
-  foreach ($entry in $registered | Where-Object { (Normalize-Path $_.Path) -ine $driverRoot }) {
-    Write-Host "Removing outdated registration: $($entry.Path)"
-    & $registrar removedriver $entry.Path
-    if ($LASTEXITCODE -ne 0) { throw "Could not remove outdated registration '$($entry.Path)' (exit code $LASTEXITCODE)." }
-  }
-
-  if ($sameRoot.Count -gt 1) {
-    Write-Host "Refreshing duplicate registrations for: $driverRoot"
-    & $registrar removedriver $driverRoot
-    if ($LASTEXITCODE -ne 0) { throw "Could not refresh duplicate registration (exit code $LASTEXITCODE)." }
-    $sameRoot = @()
-  }
   if ($sameRoot.Count -eq 0) {
+    Write-Host "Registering driver from: $driverRoot"
     & $registrar adddriver $driverRoot
     if ($LASTEXITCODE -ne 0) { throw "SteamVR driver registration failed (exit code $LASTEXITCODE)." }
   }
+
+  foreach ($entry in $registered | Where-Object { (Normalize-Path $_.Path) -ine $driverRoot }) {
+    Write-Host "Removing outdated registration: $($entry.Path)"
+    & $registrar removedriver $entry.Path
+    if ($LASTEXITCODE -ne 0) { throw "New driver is registered, but could not remove outdated registration '$($entry.Path)' (exit code $LASTEXITCODE)." }
+  }
+
   Write-Host 'Driver registered. Outdated copies of this driver were removed. Restart SteamVR to load the selected copy.'
   exit 0
 }
