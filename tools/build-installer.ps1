@@ -1,5 +1,5 @@
 param(
-  [string]$AppVersion = '0.1.0',
+  [string]$AppVersion = '1.0.0',
   [string]$PackageDirectory = (Join-Path $PSScriptRoot '..\build\package\handtracker_override_bridge'),
   [string]$CompilerPath
 )
