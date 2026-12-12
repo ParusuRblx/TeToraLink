@@ -16,7 +16,7 @@
 - SteamVR
 - 左右のコントローラーと、手の甲に装着する左右のトラッカー
 
-QuestなどとLighthouseトラッカーを併用する場合は、事前に追跡空間を合わせてください。対応機器、インストール手順、既知の注意点は [README](https://github.com/ParusuRblx/Hand-Tracker-Override-Bridge#readme) を参照してください。
+QuestなどとLighthouseトラッカーを併用する場合は、事前に追跡空間を合わせてください。対応機器、インストール手順、既知の注意点は [README](https://github.com/ParusuRblx/TeToraLink#readme) を参照してください。
 
 ## 配布ファイル
 

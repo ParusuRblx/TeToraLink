@@ -4,12 +4,12 @@
 
 # てトラリンク（TeToraLink）
 
-[![Latest release](https://img.shields.io/github/v/release/ParusuRblx/Hand-Tracker-Override-Bridge?style=flat&logo=github)](https://github.com/ParusuRblx/Hand-Tracker-Override-Bridge/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/ParusuRblx/Hand-Tracker-Override-Bridge/total?style=flat)](https://github.com/ParusuRblx/Hand-Tracker-Override-Bridge/releases)
+[![Latest release](https://img.shields.io/github/v/release/ParusuRblx/TeToraLink?style=flat&logo=github)](https://github.com/ParusuRblx/TeToraLink/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/ParusuRblx/TeToraLink/total?style=flat)](https://github.com/ParusuRblx/TeToraLink/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-0078D4?style=flat)
 
-[ダウンロード](https://github.com/ParusuRblx/Hand-Tracker-Override-Bridge/releases/latest) · [動作環境](#動作環境) · [使用方法](#使用方法) · [トラブルシューティング](#トラブルシューティング) · [ビルド](#ソースからのビルド)
+[ダウンロード](https://github.com/ParusuRblx/TeToraLink/releases/latest) · [動作環境](#動作環境) · [使用方法](#使用方法) · [トラブルシューティング](#トラブルシューティング) · [ビルド](#ソースからのビルド)
 
 </div>
 
@@ -42,7 +42,7 @@
 
 ## インストール
 
-1. [最新リリース](https://github.com/ParusuRblx/Hand-Tracker-Override-Bridge/releases/latest) から `TeToraLink-Setup.exe` をダウンロードします。
+1. [最新リリース](https://github.com/ParusuRblx/TeToraLink/releases/latest) から `TeToraLink-Setup.exe` をダウンロードします。
 2. インストーラーを実行し、ウィザードに従ってインストールします。
 3. インストール後、SteamVRを再起動します。
 4. スタートメニューまたはデスクトップの「TeToraLink」からアプリを起動します。
@@ -92,7 +92,7 @@ SteamVRの起動直後やキャリブレーション後にオーバーライド�
 
 ### 問題を報告する
 
-不具合は [GitHub Issues](https://github.com/ParusuRblx/Hand-Tracker-Override-Bridge/issues) から報告できます。必要に応じて、アプリ画面下部の「診断レポートを保存」から作成したレポートを添えてください。
+不具合は [GitHub Issues](https://github.com/ParusuRblx/TeToraLink/issues) から報告できます。必要に応じて、アプリ画面下部の「診断レポートを保存」から作成したレポートを添えてください。
 
 > [!CAUTION]
 > 診断レポートには、デバイスのシリアル番号やWindowsのユーザー名が含まれる場合があります。共有前に内容を確認してください。
@@ -102,7 +102,7 @@ SteamVRの起動直後やキャリブレーション後にオーバーライド�
 ### 更新
 
 1. アプリとSteamVRを終了します。
-2. [最新リリース](https://github.com/ParusuRblx/Hand-Tracker-Override-Bridge/releases/latest) から新しい `TeToraLink-Setup.exe` をダウンロードし、既存のインストール先へ上書きインストールします。
+2. [最新リリース](https://github.com/ParusuRblx/TeToraLink/releases/latest) から新しい `TeToraLink-Setup.exe` をダウンロードし、既存のインストール先へ上書きインストールします。
 3. インストール先を変更した場合は、SteamVRを再起動してからアプリを起動します。
 
 ### アンインストール
