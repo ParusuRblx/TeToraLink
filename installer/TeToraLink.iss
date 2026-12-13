@@ -1,9 +1,9 @@
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.0.1"
 #endif
 
 #ifndef PackageDir
-  #define PackageDir AddBackslash(SourcePath) + "..\build\package\handtracker_override_bridge"
+  #define PackageDir AddBackslash(SourcePath) + "..\build\package\tetoralink"
 #endif
 
 #ifndef OutputDir
@@ -43,7 +43,11 @@ Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
 Name: "desktopicon"; Description: "デスクトップにショートカットを作成する"; GroupDescription: "追加のショートカット:"; Flags: unchecked
 
 [Files]
+Source: "..\tools\migrate-driver.ps1"; Flags: dontcopy
 Source: "{#PackageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[InstallDelete]
+Type: files; Name: "{app}\bin\win64\driver_handtracker_override_bridge.dll"
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\TeToraLink.exe"; WorkingDir: "{app}"; IconFilename: "{app}\TeToraLink.exe"
@@ -53,6 +57,21 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\TeToraLink.exe"; WorkingDir: 
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -STA -ExecutionPolicy Bypass -File ""{app}\tools\register-driver-for-installer.ps1"""; StatusMsg: "SteamVRドライバーを登録しています..."; Flags: runhidden waituntilterminated
 
 [Code]
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+begin
+  Result := 'SteamVR設定を移行できませんでした。既存の設定と書き込み権限を確認してください。';
+  ExtractTemporaryFile('migrate-driver.ps1');
+  if Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+      '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\migrate-driver.ps1') + '"',
+      ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, Code) then
+  begin
+    if Code = 0 then Result := ''
+    else if Code = 10 then Result := 'TeToraLinkとSteamVRを終了してから再試行してください。';
+  end;
+end;
+
 function InitializeUninstall(): Boolean;
 begin
   Result := MsgBox('アンインストールの前に、アプリでオーバーライドを無効化し、アプリとSteamVRを終了してください。続行しますか？', mbConfirmation, MB_YESNO) = IDYES;

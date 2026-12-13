@@ -48,13 +48,19 @@ TrackingOverridesを手動で設定する従来の方法では、使用するデ
 ## インストール
 
 1. [最新リリース](https://github.com/ParusuRblx/TeToraLink/releases/latest) から `TeToraLink-Setup.exe` をダウンロードします。
-2. インストーラーを実行し、ウィザードに従ってインストールします。
-3. インストール後、SteamVRを再起動します。
+2. SteamVRを終了し、インストーラーを実行してウィザードに従います。
+3. インストール後、SteamVRを起動します。
 4. スタートメニューまたはデスクトップの「TeToraLink」からアプリを起動します。
 
 標準のインストール先は `%LOCALAPPDATA%\Programs\TeToraLink` です。
 
 ## 使用方法
+
+### 手動のTrackingOverrides設定から移行する
+
+以前の割り当てを手動で削除する必要はありません。「オーバーライドを有効化」を選ぶと、`/user/hand/left` と `/user/hand/right` を参照する既存の割り当てをすべて退避し、仮想トラッカーに切り替えます。未接続のデバイスも対象です。頭など、手以外の割り当ては維持されます。
+
+「オーバーライドを無効化」を選ぶと、退避した割り当てが戻ります。退避中に元のデバイスパスに別の割り当てを設定した場合は、その変更を優先します。有効化・無効化の後はSteamVRを再起動してください。
 
 ### セットアップとキャリブレーション
 
@@ -103,7 +109,11 @@ SteamVRの起動直後やキャリブレーション後にオーバーライド�
 1. アプリとSteamVRを終了します。
 2. 新しいバージョンのインストーラーを実行し、既存のインストール先へ上書きインストールします。
 
-前回と異なるインストール先を選んだ場合のみ、SteamVRを再起動してからアプリを起動してください。
+3. SteamVRを起動してからアプリを起動します。
+
+v1.0.0からの更新時は、オーバーライドを無効化する必要はありません。インストーラーがデバイス選択、キャリブレーション、オフセット、オーバーライドの設定を新しいドライバー名に引き継ぎます。オーバーライドが有効な場合は、更新時に左右の手への既存の割り当てを自動で退避します。
+
+設定の移行時には、`steamvr.vrsettings` と同じフォルダーに移行前のバックアップ（`steamvr.vrsettings.*.tetoralink.bak`）が作成されます。
 
 ### アンインストール
 
@@ -122,11 +132,11 @@ SteamVRが起動中の場合や、ドライバーの登録解除に失敗した�
 1. SteamVRを終了します。
 2. `steamvr.vrsettings` のバックアップを作成します。このファイルは、標準では `C:\Program Files (x86)\Steam\config\steamvr.vrsettings` にあります。Steamを別の場所にインストールしている場合は、そのインストール先の `config` フォルダーを確認してください。
 3. テキストエディターで `steamvr.vrsettings` を開き、次の2つのセクションを削除します。
-   - `driver_handtracker_override_bridge`
-   - `driver_handtracker_override_bridge_setup`
+   - `driver_tetoralink`
+   - `driver_tetoralink_setup`
 4. `TrackingOverrides` セクションに次の項目が残っていれば、その項目だけを削除します。`TrackingOverrides` セクション内の他の項目や、セクション自体は削除しないでください。
-   - `/devices/handtracker_override_bridge/HTOB-LEFT-001`
-   - `/devices/handtracker_override_bridge/HTOB-RIGHT-001`
+   - `/devices/tetoralink/HTOB-LEFT-001`
+   - `/devices/tetoralink/HTOB-RIGHT-001`
 5. ファイルを保存して閉じます。
 
 > [!CAUTION]

@@ -5,7 +5,7 @@ if(NOT DEFINED OPENVR_SDK_ROOT)
   message(FATAL_ERROR "Set OPENVR_SDK_ROOT to the root of ValveSoftware/openvr (must contain headers/openvr_driver.h).")
 endif()
 
-set(BRIDGE_NAME "handtracker_override_bridge")
+set(BRIDGE_NAME "tetoralink")
 set(BRIDGE_PACKAGE_DIR "${CMAKE_BINARY_DIR}/package/${BRIDGE_NAME}")
 set(PACKAGE_TOOLS_DIR "${BRIDGE_PACKAGE_DIR}/tools")
 file(TO_CMAKE_PATH "${CMAKE_SOURCE_DIR}/assets/TeToraLink.ico" APP_ICON_RESOURCE_PATH)
@@ -25,9 +25,9 @@ set_target_properties(driver_${BRIDGE_NAME} PROPERTIES
 )
 
 add_executable(bridge_setup src/setup.cpp)
-target_compile_features(bridge_setup PRIVATE cxx_std_17)
+target_compile_features(bridge_setup PRIVATE cxx_std_20)
 target_include_directories(bridge_setup SYSTEM PRIVATE "${OPENVR_SDK_ROOT}/headers")
-target_link_libraries(bridge_setup PRIVATE "${OPENVR_SDK_ROOT}/lib/win64/openvr_api.lib")
+target_link_libraries(bridge_setup PRIVATE windowsapp "${OPENVR_SDK_ROOT}/lib/win64/openvr_api.lib")
 set_target_properties(bridge_setup PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY "${PACKAGE_TOOLS_DIR}"
   RUNTIME_OUTPUT_DIRECTORY_RELEASE "${PACKAGE_TOOLS_DIR}"

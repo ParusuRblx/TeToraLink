@@ -11,7 +11,7 @@
 #include "pose_math.h"
 
 namespace {
-constexpr char kDriverName[] = "driver_handtracker_override_bridge";
+constexpr char kDriverName[] = "driver_tetoralink";
 constexpr char kLeftVirtualSerial[] = "HTOB-LEFT-001";
 constexpr char kRightVirtualSerial[] = "HTOB-RIGHT-001";
 constexpr uint32_t kDeviceCount = vr::k_unMaxTrackedDeviceCount;

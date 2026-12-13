@@ -1,3 +1,8 @@
+#define NOMINMAX
+#include <winrt/Windows.Data.Json.h>
+#include <winrt/Windows.Foundation.Collections.h>
+#include <filesystem>
+#include <fstream>
 #include <openvr.h>
 #include "pose_math.h"
 
@@ -16,10 +21,10 @@
 #include <vector>
 
 namespace {
-constexpr char kDriverSection[] = "driver_handtracker_override_bridge";
-constexpr char kSetupSection[] = "driver_handtracker_override_bridge_setup";
-constexpr char kLeftPath[] = "/devices/handtracker_override_bridge/HTOB-LEFT-001";
-constexpr char kRightPath[] = "/devices/handtracker_override_bridge/HTOB-RIGHT-001";
+constexpr char kDriverSection[] = "driver_tetoralink";
+constexpr char kSetupSection[] = "driver_tetoralink_setup";
+constexpr char kLeftPath[] = "/devices/tetoralink/HTOB-LEFT-001";
+constexpr char kRightPath[] = "/devices/tetoralink/HTOB-RIGHT-001";
 constexpr char kLeftTarget[] = "/user/hand/left";
 constexpr char kRightTarget[] = "/user/hand/right";
 constexpr char kManagedKey[] = "override_managed";
@@ -727,16 +732,81 @@ void ShowStatus(vr::IVRSystem* system, vr::IVRSettings* settings) {
   }
 }
 
+using winrt::Windows::Data::Json::JsonObject;
+constexpr char kBackup[] = "saved_hand_overrides";
+constexpr char kOverrides[] = "TrackingOverrides";
+
+JsonObject ReadObject(const std::filesystem::path& path) {
+  std::ifstream file(path, std::ios::binary);
+  std::string text((std::istreambuf_iterator<char>(file)), {});
+  return JsonObject::Parse(winrt::to_hstring(text));
+}
+
+JsonObject FindHands() {
+  wchar_t local[32768]{};
+  size_t length{};
+  if (_wgetenv_s(&length, local, std::size(local), L"LOCALAPPDATA") || !length)
+    throw std::runtime_error("LOCALAPPDATA");
+  auto paths = ReadObject(std::filesystem::path(local) / L"openvr/openvrpaths.vrpath");
+  auto root = paths.GetNamedArray(L"config").GetStringAt(0);
+  auto config = ReadObject(std::filesystem::path(root.c_str()) / L"steamvr.vrsettings");
+  JsonObject hands;
+  if (config.HasKey(L"TrackingOverrides")) {
+    for (auto item : config.GetNamedObject(L"TrackingOverrides")) {
+      auto key = winrt::to_string(item.Key());
+      if (key == kLeftPath || key == kRightPath) continue;
+      auto value = winrt::to_string(item.Value().GetString());
+      if (value == kLeftTarget || value == kRightTarget) hands.Insert(item.Key(), item.Value());
+    }
+  }
+  return hands;
+}
+
+// Distinguish absent settings from read failures before touching any mapping.
+std::string ReadSetting(vr::IVRSettings* s, const char* section, const char* key, bool& exists) {
+  vr::EVRSettingsError err{};
+  std::vector<char> buf(65536);
+  s->GetString(section, key, buf.data(), static_cast<uint32_t>(buf.size()), &err);
+  exists = err == vr::VRSettingsError_None;
+  if (!exists && err != vr::VRSettingsError_UnsetSettingHasNoDefault) throw std::runtime_error("read");
+  return exists ? buf.data() : "";
+}
+
+bool ApplyHands(vr::IVRSettings* s, const JsonObject& hands, bool restore) {
+  for (auto item : hands) {
+    auto path = winrt::to_string(item.Key());
+    auto target = winrt::to_string(item.Value().GetString());
+    if (path.empty() || path == kLeftPath || path == kRightPath ||
+        (target != kLeftTarget && target != kRightTarget)) return false;
+    bool exists;
+    auto current = ReadSetting(s, kOverrides, path.c_str(), exists);
+    if (restore) {
+      if (exists && current != target) {
+        std::cout << "Preserved manually changed mapping: " << path << "\n";
+      } else if (!exists && !SetString(s, kOverrides, path.c_str(), target)) return false;
+    } else if (!exists || current != target || !RemoveKey(s, kOverrides, path.c_str())) return false;
+  }
+  return true;
+}
+
+bool RestoreOverrides(vr::IVRSettings* settings);
+
 bool EnableOverrides(vr::IVRSettings* settings) {
   bool alreadyManaged = false;
-  GetBool(settings, kSetupSection, kManagedKey, alreadyManaged);
+  if (!GetBool(settings, kSetupSection, kManagedKey, alreadyManaged)) {
+    bool pending;
+    ReadSetting(settings, kSetupSection, kBackup, pending);
+    if (pending) return false;
+  }
   if (alreadyManaged) {
     std::cout << "This tool already enabled the overrides. Use --restore-overrides to undo them.\n";
     return true;
   }
-  std::string oldLeft, oldRight;
-  const bool hadLeft = GetString(settings, "TrackingOverrides", kLeftPath, oldLeft);
-  const bool hadRight = GetString(settings, "TrackingOverrides", kRightPath, oldRight);
+  auto hands = FindHands();
+  auto backup = winrt::to_string(hands.Stringify());
+  bool hadLeft, hadRight;
+  auto oldLeft = ReadSetting(settings, kOverrides, kLeftPath, hadLeft);
+  auto oldRight = ReadSetting(settings, kOverrides, kRightPath, hadRight);
   if ((hadLeft && oldLeft != kLeftTarget) || (hadRight && oldRight != kRightTarget)) {
     std::cerr << "An existing override uses one of the virtual device paths. It was left unchanged.\n";
     return false;
@@ -750,60 +820,62 @@ bool EnableOverrides(vr::IVRSettings* settings) {
             SetBool(settings, kSetupSection, "activate_setting_existed", hadActivate) &&
             SetBool(settings, kSetupSection, "activate_setting_original", oldActivate);
   if (!ok) { std::cerr << "Could not save restore information; no override was changed.\n"; return false; }
-  ok = SetString(settings, "TrackingOverrides", kLeftPath, kLeftTarget) &&
-       SetString(settings, "TrackingOverrides", kRightPath, kRightTarget) &&
-       SetBool(settings, "steamvr", "activateMultipleDrivers", true);
+  bool saved;
+  if (!SetString(settings, kSetupSection, kBackup, backup) ||
+      ReadSetting(settings, kSetupSection, kBackup, saved) != backup || !saved ||
+      !SetBool(settings, kSetupSection, kManagedKey, true)) return false;
+  // The managed flag makes interrupted operations recoverable via Disable.
+  try {
+    ok = ApplyHands(settings, hands, false) &&
+         SetString(settings, kOverrides, kLeftPath, kLeftTarget) &&
+         SetString(settings, kOverrides, kRightPath, kRightTarget) &&
+         SetBool(settings, "steamvr", "activateMultipleDrivers", true);
+  } catch (...) { ok = false; }
   if (!ok) {
-    if (hadLeft) SetString(settings, "TrackingOverrides", kLeftPath, oldLeft); else RemoveKey(settings, "TrackingOverrides", kLeftPath);
-    if (hadRight) SetString(settings, "TrackingOverrides", kRightPath, oldRight); else RemoveKey(settings, "TrackingOverrides", kRightPath);
-    if (hadActivate) SetBool(settings, "steamvr", "activateMultipleDrivers", oldActivate); else RemoveKey(settings, "steamvr", "activateMultipleDrivers");
-    std::cerr << "SteamVR rejected the override settings; previous values were restored.\n";
+    std::cerr << (RestoreOverrides(settings) ? "Enable failed. Previous settings restored.\n"
+                                            : "Enable failed. Retry Disable to restore settings.\n");
     return false;
   }
-  if (!SetBool(settings, kSetupSection, kManagedKey, true)) {
-    if (hadLeft) SetString(settings, "TrackingOverrides", kLeftPath, oldLeft); else RemoveKey(settings, "TrackingOverrides", kLeftPath);
-    if (hadRight) SetString(settings, "TrackingOverrides", kRightPath, oldRight); else RemoveKey(settings, "TrackingOverrides", kRightPath);
-    if (hadActivate) SetBool(settings, "steamvr", "activateMultipleDrivers", oldActivate); else RemoveKey(settings, "steamvr", "activateMultipleDrivers");
-    std::cerr << "Could not save restore information; previous values restored.\n";
-    return false;
-  }
-  std::cout << "TrackingOverrides added without replacing existing Lighthouse entries.\n"
-            << "The override provides pose only. Use --restore-overrides to return to the prior settings.\n";
+  std::cout << "Hand overrides saved: " << hands.Size() << "\n";
   return true;
 }
 
 bool RestoreOverrides(vr::IVRSettings* settings) {
   bool managed = false;
-  GetBool(settings, kSetupSection, kManagedKey, managed);
+  if (!GetBool(settings, kSetupSection, kManagedKey, managed)) return false;
   if (!managed) { std::cout << "No TrackingOverrides were changed by this tool.\n"; return true; }
+  bool saved;
+  auto backup = ReadSetting(settings, kSetupSection, kBackup, saved);
+  if (saved && !ApplyHands(settings, JsonObject::Parse(winrt::to_hstring(backup)), true)) return false;
   bool ok = true;
   for (const auto& entry : {std::pair<const char*, const char*>{kLeftPath, kLeftTarget}, {kRightPath, kRightTarget}}) {
-    std::string current;
-    if (!GetString(settings, "TrackingOverrides", entry.first, current) || current != entry.second) continue;
+    bool present;
+    auto current = ReadSetting(settings, kOverrides, entry.first, present);
+    if (!present || current != entry.second) continue;
     const bool isLeft = std::strcmp(entry.first, kLeftPath) == 0;
     const char* existedKey = isLeft ? "left_override_existed" : "right_override_existed";
     const char* originalKey = isLeft ? "left_override_original" : "right_override_original";
     bool existed = false; std::string original;
-    GetBool(settings, kSetupSection, existedKey, existed);
-    GetString(settings, kSetupSection, originalKey, original);
+    if (!GetBool(settings, kSetupSection, existedKey, existed)) return false;
+    if (existed && !GetString(settings, kSetupSection, originalKey, original)) return false;
     if (existed) ok = SetString(settings, "TrackingOverrides", entry.first, original) && ok;
-    else RemoveKey(settings, "TrackingOverrides", entry.first);
+    else ok = RemoveKey(settings, kOverrides, entry.first) && ok;
   }
   bool active = false;
   if (GetBool(settings, "steamvr", "activateMultipleDrivers", active) && active) {
     bool had = false, prior = false;
-    GetBool(settings, kSetupSection, "activate_setting_existed", had);
-    GetBool(settings, kSetupSection, "activate_setting_original", prior);
+    if (!GetBool(settings, kSetupSection, "activate_setting_existed", had)) return false;
+    if (had && !GetBool(settings, kSetupSection, "activate_setting_original", prior)) return false;
     if (had) ok = SetBool(settings, "steamvr", "activateMultipleDrivers", prior) && ok;
-    else RemoveKey(settings, "steamvr", "activateMultipleDrivers");
+    else ok = RemoveKey(settings, "steamvr", "activateMultipleDrivers") && ok;
   }
-  SetBool(settings, kSetupSection, kManagedKey, false);
+  if (!ok || !SetBool(settings, kSetupSection, kManagedKey, false)) return false;
+  if (saved) RemoveKey(settings, kSetupSection, kBackup);
   for (const char* key : {"left_override_existed", "right_override_existed", "left_override_original",
                           "right_override_original", "activate_setting_existed", "activate_setting_original"})
     RemoveKey(settings, kSetupSection, key);
-  std::cout << (ok ? "Bridge overrides restored; existing Lighthouse entries remain.\n"
-                   : "Some settings could not be restored. Check SteamVR configuration.\n");
-  return ok;
+  std::cout << "Hand overrides restored.\n";
+  return true;
 }
 }
 
@@ -854,8 +926,12 @@ int main(int argc, char** argv) {
   else if (command == "--calibrate-right") ok = Calibrate(system, settings, "right");
   else if (command == "--preview-left") ok = ShowPreview(system, settings, "left");
   else if (command == "--preview-right") ok = ShowPreview(system, settings, "right");
-  else if (command == "--enable-overrides") ok = EnableOverrides(settings);
-  else if (command == "--restore-overrides") ok = RestoreOverrides(settings);
+  else if (command == "--enable-overrides" || command == "--restore-overrides") {
+    try {
+      winrt::init_apartment();
+      ok = command == "--enable-overrides" ? EnableOverrides(settings) : RestoreOverrides(settings);
+    } catch (...) { std::cerr << "Could not read SteamVR settings or hand override backup.\n"; }
+  }
 
   vr::VR_Shutdown();
   return ok ? 0 : 4;

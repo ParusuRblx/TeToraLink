@@ -35,7 +35,7 @@ try {
 
   $driverName = [string](Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json).name
   if ([string]::IsNullOrWhiteSpace($driverName)) { throw "Driver name is missing from: $manifestPath" }
-  $registered = @(Get-RegisteredDrivers $registrar | Where-Object { $_.Name -ceq $driverName })
+  $registered = @(Get-RegisteredDrivers $registrar | Where-Object { $_.Name -ceq $driverName -or $_.Name -ceq 'handtracker_override_bridge' })
   $sameRoot = @($registered | Where-Object { (Normalize-Path $_.Path) -ieq $driverRoot })
 
   if ($sameRoot.Count -eq 0) {

@@ -1,6 +1,6 @@
 {
   "alwaysActivate": true,
-  "name": "handtracker_override_bridge",
+  "name": "tetoralink",
   "directory": "",
   "resourceOnly": false
 }

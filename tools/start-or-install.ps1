@@ -42,7 +42,7 @@ function Get-RegisteredDrivers([string]$Registrar) {
   $registrar = Join-Path (Get-SteamVRPath) 'bin\win64\vrpathreg.exe'
   if (!(Test-Path -LiteralPath $registrar)) { throw "SteamVR vrpathreg.exe not found: $registrar" }
 
-  $registered = @(Get-RegisteredDrivers $registrar | Where-Object { $_.Name -ceq $driverName })
+  $registered = @(Get-RegisteredDrivers $registrar | Where-Object { $_.Name -ceq $driverName -or $_.Name -ceq 'handtracker_override_bridge' })
   $sameRoot = @($registered | Where-Object { (Normalize-Path $_.Path) -ieq $driverRoot })
   if ($CheckOnly) {
     if ($registered.Count -eq 1 -and $sameRoot.Count -eq 1) { exit 0 }

@@ -1,6 +1,6 @@
 param(
-  [string]$AppVersion = '1.0.0',
-  [string]$PackageDirectory = (Join-Path $PSScriptRoot '..\build\package\handtracker_override_bridge'),
+  [string]$AppVersion = '1.0.1',
+  [string]$PackageDirectory = (Join-Path $PSScriptRoot '..\build\package\tetoralink'),
   [string]$CompilerPath
 )
 
@@ -9,7 +9,7 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $buildDirectory = Join-Path $repoRoot 'build'
 $cmake = Get-Command cmake -ErrorAction SilentlyContinue
 if (-not $cmake) { throw 'CMake is required to build TeToraLink before packaging.' }
-foreach ($target in @('bridge_launcher', 'bridge_setup', 'driver_handtracker_override_bridge', 'bridge_app')) {
+foreach ($target in @('bridge_launcher', 'bridge_setup', 'driver_tetoralink', 'bridge_app')) {
   & $cmake.Source --build $buildDirectory --config Release --target $target --parallel 4
   if ($LASTEXITCODE -ne 0) { throw "TeToraLink Release target '$target' failed with exit code $LASTEXITCODE." }
 }

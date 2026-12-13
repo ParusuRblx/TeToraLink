@@ -1,5 +1,5 @@
 {
-  "driver_handtracker_override_bridge": {
+  "driver_tetoralink": {
     "left_source_serial": "",
     "right_source_serial": "",
     "left_controller_serial": "",
@@ -25,7 +25,7 @@
     "right_offset_qy": 0.0,
     "right_offset_qz": 0.0
   },
-  "driver_handtracker_override_bridge_setup": {
+  "driver_tetoralink_setup": {
     "override_managed": false,
     "calibration_pause_active": false,
     "calibration_pause_count": 0
