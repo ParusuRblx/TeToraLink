@@ -165,6 +165,25 @@ public partial class MainWindow : Window
         AppendLog($"{title} ({(result.ExitCode == 0 ? LogTextEnglish.Success : LogTextEnglish.Failure)})",
             result.ExitCode == 0 ? null : result.Output);
 
+    private void LoadOfflineDashboard()
+    {
+        try
+        {
+            var saved = SavedSteamVrSettings.Load();
+            if (saved is null) return;
+            (_leftTracker, _leftController, _leftCalibrated, _leftAdjustment) = saved.Left;
+            (_rightTracker, _rightController, _rightCalibrated, _rightAdjustment) = saved.Right;
+            _overrideEnabled = saved.OverrideEnabled;
+            _showDashboard = _leftCalibrated && _rightCalibrated;
+            // Leave _initialized false so the first live snapshot supersedes these values.
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
+            System.Text.Json.JsonException or InvalidOperationException or System.Security.SecurityException)
+        {
+            AppendLog("Could not load saved SteamVR settings", LogTextEnglish.Error(ex));
+        }
+    }
+
     private async Task RefreshFromSteamVrAsync()
     {
         if (_busy || _polling || ControllerCombo.IsDropDownOpen || TrackerCombo.IsDropDownOpen) return;
@@ -182,9 +201,12 @@ public partial class MainWindow : Window
                 lines.Any(line => line.StartsWith("RIGHT|", StringComparison.Ordinal) && line.Split('|').Length == 6) &&
                 SteamVrRunning();
             var firstConnection = !_initialized && connected;
+            if (!connected && !_connectionStateKnown) LoadOfflineDashboard();
+            if (firstConnection)
+                _leftTracker = _rightTracker = _leftController = _rightController = "";
             ApplyDeviceList(connected ? snapshot.Output : "", connected);
             if (connected) ApplyStatus(snapshot.Output, true);
-            if (firstConnection)
+            if (firstConnection && !_setupReentry)
                 _showDashboard = _leftCalibrated && _rightCalibrated &&
                     !string.IsNullOrWhiteSpace(_leftTracker) && !string.IsNullOrWhiteSpace(_rightTracker);
             if (!connected)
@@ -708,7 +730,7 @@ public partial class MainWindow : Window
         NextButton.Content = _step == 6 ? UiText.DashboardNavigation : UiText.Next;
         DashboardReturnButton.Visibility = _setupReentry && _step != 6 ? Visibility.Visible : Visibility.Collapsed;
         NextButton.Visibility = Visibility.Visible;
-        NextButton.IsEnabled = !_busy && (_step == 6 || ((_step is 0 or 3) ? !string.IsNullOrEmpty(CurrentController)
+        NextButton.IsEnabled = !_busy && (_step == 6 || _steamVrConnected && ((_step is 0 or 3) ? !string.IsNullOrEmpty(CurrentController)
             : (_step is 1 or 4) ? !string.IsNullOrEmpty(CurrentTracker)
             : (_step is 2 or 5) && calibrated));
         DetectButton.IsEnabled = !_busy && _steamVrConnected && !string.IsNullOrEmpty(CurrentController);
