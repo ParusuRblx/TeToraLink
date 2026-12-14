@@ -4,6 +4,8 @@
 
 # てトラリンク（TeToraLink）
 
+**日本語** | [English](README.en.md)
+
 [![Latest release](https://img.shields.io/github/v/release/ParusuRblx/TeToraLink?style=flat&logo=github)](https://github.com/ParusuRblx/TeToraLink/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/ParusuRblx/TeToraLink/total?style=flat)](https://github.com/ParusuRblx/TeToraLink/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
