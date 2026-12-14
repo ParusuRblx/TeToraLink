@@ -1,5 +1,5 @@
 param(
-  [string]$AppVersion = '1.0.1',
+  [string]$AppVersion = '1.1.0',
   [string]$PackageDirectory = (Join-Path $PSScriptRoot '..\build\package\tetoralink'),
   [string]$CompilerPath
 )

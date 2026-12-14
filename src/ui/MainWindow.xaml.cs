@@ -64,8 +64,8 @@ public partial class MainWindow : Window
         TrackerCombo.SelectedValuePath = nameof(DeviceChoice.Serial);
         RootGrid.Loaded += MainWindow_Loaded;
         StepProgressTrack.Loaded += (_, _) => SetStepProgress(animate: false);
-        AppendLog(UiText.AppStarted, UiText.AppStartedDetails);
-        Closed += (_, _) => { AppendLog(UiText.AppClosed); _pollTimer.Stop(); };
+        AppendLog(LogTextEnglish.AppStarted, LogTextEnglish.AppStartedDetails);
+        Closed += (_, _) => { AppendLog(LogTextEnglish.AppClosed); _pollTimer.Stop(); };
         _pollTimer.Tick += async (_, _) => await RefreshFromSteamVrAsync();
     }
 
@@ -85,8 +85,6 @@ public partial class MainWindow : Window
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         await RefreshFromSteamVrAsync();
-        _showDashboard = _leftCalibrated && _rightCalibrated &&
-            !string.IsNullOrWhiteSpace(_leftTracker) && !string.IsNullOrWhiteSpace(_rightTracker);
         UpdatePage();
         _pollTimer.Start();
     }
@@ -95,7 +93,26 @@ public partial class MainWindow : Window
     private string CurrentTracker => _step is 0 or 1 or 2 ? _leftTracker : _rightTracker;
     private bool IsLeftStep => _step <= 2;
 
-    private Task<HelperResult> RunHelperAsync(params string[] arguments) => RunHelperAsync(null, arguments);
+    private static bool SteamVrRunning()
+    {
+        using var app = Process.GetCurrentProcess();
+        var servers = Process.GetProcessesByName("vrserver");
+        try
+        {
+            foreach (var server in servers)
+            {
+                try { if (server.SessionId == app.SessionId && !server.HasExited) return true; }
+                catch (InvalidOperationException) { } // Exited during enumeration.
+                catch (System.ComponentModel.Win32Exception) { }
+            }
+            return false;
+        }
+        finally { foreach (var server in servers) server.Dispose(); }
+    }
+
+    private Task<HelperResult> RunHelperAsync(params string[] arguments) =>
+        SteamVrRunning() ? RunHelperAsync(null, arguments)
+                         : Task.FromResult(new HelperResult(2, "SteamVR is not running."));
 
     private async Task<HelperResult> RunHelperAsync(TimeSpan? timeout, params string[] arguments)
     {
@@ -121,14 +138,14 @@ public partial class MainWindow : Window
             {
                 try { process.Kill(entireProcessTree: true); } catch { }
                 await waitTask;
-                return new HelperResult(1, string.Format(UiText.HandoffTimeout, limit.TotalSeconds) + (await stdout) + (await stderr));
+                return new HelperResult(1, string.Format(LogTextEnglish.HandoffTimeout, limit.TotalSeconds) + (await stdout) + (await stderr));
             }
             await waitTask;
             return new HelperResult(process.ExitCode, (await stdout) + (await stderr));
         }
         catch (Exception ex)
         {
-            return new HelperResult(1, ex.Message);
+            return new HelperResult(1, LogTextEnglish.Error(ex));
         }
     }
 
@@ -145,7 +162,7 @@ public partial class MainWindow : Window
     }
 
     private void AppendHelperResult(string title, HelperResult result) =>
-        AppendLog($"{title} ({(result.ExitCode == 0 ? UiText.Success : UiText.Failure)})",
+        AppendLog($"{title} ({(result.ExitCode == 0 ? LogTextEnglish.Success : LogTextEnglish.Failure)})",
             result.ExitCode == 0 ? null : result.Output);
 
     private async Task RefreshFromSteamVrAsync()
@@ -154,15 +171,27 @@ public partial class MainWindow : Window
         _polling = true;
         try
         {
-            var snapshot = await RunHelperAsync(TimeSpan.FromSeconds(5), "--ui-refresh");
-            ApplyDeviceList(snapshot.Output, connected: snapshot.ExitCode == 0);
-            var connected = snapshot.ExitCode == 0;
-            ApplyStatus(snapshot.Output, connected);
+            var running = SteamVrRunning();
+            if (!running && _connectionStateKnown && !_steamVrConnected) return;
+            var snapshot = running
+                ? await RunHelperAsync(TimeSpan.FromSeconds(5), "--ui-refresh")
+                : new HelperResult(2, "");
+            var lines = snapshot.Output.Split('\n');
+            var connected = snapshot.ExitCode == 0 &&
+                lines.Any(line => line.StartsWith("LEFT|", StringComparison.Ordinal) && line.Split('|').Length == 6) &&
+                lines.Any(line => line.StartsWith("RIGHT|", StringComparison.Ordinal) && line.Split('|').Length == 6) &&
+                SteamVrRunning();
+            var firstConnection = !_initialized && connected;
+            ApplyDeviceList(connected ? snapshot.Output : "", connected);
+            if (connected) ApplyStatus(snapshot.Output, true);
+            if (firstConnection)
+                _showDashboard = _leftCalibrated && _rightCalibrated &&
+                    !string.IsNullOrWhiteSpace(_leftTracker) && !string.IsNullOrWhiteSpace(_rightTracker);
             if (!connected)
                 _leftTrackerState = _rightTrackerState = _leftControllerState = _rightControllerState = "disconnected";
             if (!_connectionStateKnown || connected != _steamVrConnected)
             {
-                AppendLog(connected ? UiText.SteamVrConnected : UiText.SteamVrDisconnected, connected ? null : snapshot.Output);
+                AppendLog(connected ? LogTextEnglish.SteamVrConnected : LogTextEnglish.SteamVrDisconnected, connected ? null : snapshot.Output);
                 _steamVrConnected = connected;
                 _connectionStateKnown = true;
             }
@@ -255,7 +284,7 @@ public partial class MainWindow : Window
         if (_suppressSelection || ControllerCombo.SelectedValue is not string serial) return;
         if (IsLeftStep) { _leftController = serial; _leftCalibrated = false; }
         else { _rightController = serial; _rightCalibrated = false; }
-        AppendLog(string.Format(UiText.ControllerSelected, IsLeftStep ? UiText.LeftHand : UiText.RightHand), serial);
+        AppendLog(string.Format(LogTextEnglish.ControllerSelected, LogTextEnglish.Hand(IsLeftStep)), serial);
         UpdatePage();
     }
 
@@ -264,7 +293,7 @@ public partial class MainWindow : Window
         if (_suppressSelection || TrackerCombo.SelectedValue is not string serial) return;
         if (IsLeftStep) { _leftTracker = serial; _leftCalibrated = false; }
         else { _rightTracker = serial; _rightCalibrated = false; }
-        AppendLog(string.Format(UiText.TrackerSelected, IsLeftStep ? UiText.LeftHand : UiText.RightHand), serial);
+        AppendLog(string.Format(LogTextEnglish.TrackerSelected, LogTextEnglish.Hand(IsLeftStep)), serial);
         DetectionStatus.Text = string.Format(UiText.Selected, _trackers.FirstOrDefault(d => d.Serial == serial)?.Label ?? serial);
         UpdatePage();
     }
@@ -278,7 +307,7 @@ public partial class MainWindow : Window
         var excludedTracker = IsLeftStep ? _rightTracker : _leftTracker;
         var result = await RunHelperAsync("--detect-tracker", sideController, excludedTracker);
         SetBusy(false);
-        AppendHelperResult(UiText.FindAutomatically, result);
+        AppendHelperResult(LogTextEnglish.FindAutomatically, result);
         var marker = result.Output.IndexOf("AUTO_DETECT|", StringComparison.Ordinal);
         if (result.ExitCode == 0 && marker >= 0)
         {
@@ -310,13 +339,13 @@ public partial class MainWindow : Window
     {
         var onDashboard = _showDashboard;
         var sideName = side == "left" ? UiText.LeftHand : UiText.RightHand;
-        AppendLog(string.Format(UiText.CalibrationStarted, sideName));
+        AppendLog(string.Format(LogTextEnglish.CalibrationStarted, LogTextEnglish.Hand(side == "left")));
         SetBusy(true);
         SetCalibrationMessage(onDashboard, string.Format(UiText.Calibrating, sideName));
         UpdatePage();
         var result = await RunHelperAsync("--calibrate-" + side);
         SetBusy(false);
-        AppendHelperResult(string.Format(UiText.CalibrationFinished, sideName), result);
+        AppendHelperResult(string.Format(LogTextEnglish.CalibrationFinished, LogTextEnglish.Hand(side == "left")), result);
         var failureMessage = result.Output.Contains("did not provide valid tracker and controller poses", StringComparison.Ordinal) ||
                              result.Output.Contains("independent controller tracking did not resume", StringComparison.Ordinal)
             ? UiText.TrackingDidNotResume
@@ -369,7 +398,7 @@ public partial class MainWindow : Window
         SetBusy(true);
         var result = await RunHelperAsync("--set-sources", leftTracker, rightTracker, leftController, rightController);
         SetBusy(false);
-        AppendHelperResult(UiText.SaveDeviceSelection, result);
+        AppendHelperResult(LogTextEnglish.SaveDeviceSelection, result);
         if (result.ExitCode == 0) _step = leftSide ? 2 : 5;
         else DetectionStatus.Text = UiText.DeviceSelectionSaveFailed;
         await RefreshFromSteamVrAsync();
@@ -420,9 +449,13 @@ public partial class MainWindow : Window
     {
         SetBusy(true);
         var result = await RunHelperAsync(command);
-        SetBusy(false);
-        AppendHelperResult(command == "--enable-overrides" ? UiText.OverrideEnabled : UiText.OverrideDisabled, result);
+        AppendHelperResult(command == "--enable-overrides" ? LogTextEnglish.OverrideEnabled : LogTextEnglish.OverrideDisabled, result);
         _overrideError = result.ExitCode != 0;
+        try
+        {
+            if (!_overrideError && _showRestartPrompt) await ShowRestartPromptAsync();
+        }
+        finally { SetBusy(false); }
         await RefreshFromSteamVrAsync();
         UpdatePage();
     }
@@ -430,8 +463,9 @@ public partial class MainWindow : Window
     private void SetBusy(bool busy)
     {
         _busy = busy;
+        SettingsButton.IsEnabled = !busy;
         DetectButton.IsEnabled = CalibrateButton.IsEnabled = ControllerCombo.IsEnabled = TrackerCombo.IsEnabled = !busy;
-        OverrideButton.IsEnabled = !busy;
+        OverrideButton.IsEnabled = !busy && _steamVrConnected;
         DashboardOverrideButton.IsEnabled = !busy;
         LeftRecalibrateButton.IsEnabled = LeftOffsetButton.IsEnabled = RightRecalibrateButton.IsEnabled = RightOffsetButton.IsEnabled = !busy;
         DashboardSetupButton.IsEnabled = DashboardCloseButton.IsEnabled = !busy;
@@ -440,7 +474,7 @@ public partial class MainWindow : Window
 
     private void DashboardSetupButton_Click(object sender, RoutedEventArgs e)
     {
-        AppendLog(UiText.SetupStarted);
+        AppendLog(LogTextEnglish.SetupStarted);
         _setupReentry = true;
         _showDashboard = false;
         _step = 0;
@@ -462,7 +496,99 @@ public partial class MainWindow : Window
         LogToggle.Content = show ? UiText.HideLog : UiText.ShowLog;
     }
 
-    private async void DiagnosticReportButton_Click(object sender, RoutedEventArgs e)
+    private bool _showRestartPrompt = AppSettings.LoadRestartPrompt();
+
+    private string _savedLanguage = UiText.Language;
+
+    private async Task SaveSettingsAsync(bool enabled, string language)
+    {
+        if (enabled == _showRestartPrompt && language == _savedLanguage) return;
+        try
+        {
+            AppSettings.Save(enabled, language);
+            _showRestartPrompt = enabled;
+            _savedLanguage = language;
+        }
+        catch (Exception ex)
+        {
+            ApplyLanguage(_savedLanguage);
+            await new ContentDialog
+            {
+                XamlRoot = RootGrid.XamlRoot, Title = UiText.SettingsError,
+                Content = ex.Message, CloseButtonText = UiText.Close
+            }.ShowAsync();
+            return;
+        }
+    }
+
+    private void ApplyLanguage(string language)
+    {
+        if (language == UiText.Language) return;
+        UiText.Language = language;
+        Title = UiText.WindowTitle;
+        Bindings.Update();
+        LogToggle.Content = LogText.Visibility == Visibility.Visible ? UiText.HideLog : UiText.ShowLog;
+        DashboardMessage.Text = "";
+        UpdatePage();
+    }
+
+    private async Task ShowRestartPromptAsync()
+    {
+        var hide = new CheckBox { Content = UiText.HideRestart };
+        var panel = new StackPanel { Spacing = 12 };
+        panel.Children.Add(new TextBlock { Text = UiText.RestartMessage, TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(hide);
+        await new ContentDialog
+        {
+            XamlRoot = RootGrid.XamlRoot, Title = UiText.RestartTitle,
+            Content = panel, CloseButtonText = UiText.Close
+        }.ShowAsync();
+        await SaveSettingsAsync(hide.IsChecked != true, UiText.Language);
+    }
+
+    private async void SettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        string[] codes = { "system", "ja", "en" };
+        var system = new ComboBoxItem { Content = UiText.SystemDefault };
+        var language = new ComboBox
+        {
+            Header = UiText.LanguageLabel,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Items = { system, new ComboBoxItem { Content = "日本語" }, new ComboBoxItem { Content = "English" } },
+            SelectedIndex = Array.IndexOf(codes, UiText.Language)
+        };
+        var hide = new CheckBox
+        {
+            IsChecked = !_showRestartPrompt,
+            Content = new TextBlock { Text = UiText.SuppressRestart, TextWrapping = TextWrapping.Wrap }
+        };
+        var panel = new StackPanel { Spacing = 16 };
+        panel.Children.Add(language);
+        panel.Children.Add(hide);
+        var version = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(GetType().Assembly)?.InformationalVersion.Split('+')[0];
+        panel.Children.Add(new TextBlock { Text = $"TeToraLink v{version}" });
+        var dialog = new ContentDialog
+        {
+            XamlRoot = RootGrid.XamlRoot, Title = UiText.Settings, Content = panel,
+            PrimaryButtonText = UiText.SaveDiagnosticReport, CloseButtonText = UiText.Close
+        };
+        language.SelectionChanged += (_, _) =>
+        {
+            if (language.SelectedIndex < 0) return;
+            ApplyLanguage(codes[language.SelectedIndex]);
+            system.Content = UiText.SystemDefault;
+            language.Header = UiText.LanguageLabel;
+            ((TextBlock)hide.Content).Text = UiText.SuppressRestart;
+            dialog.Title = UiText.Settings;
+            dialog.PrimaryButtonText = UiText.SaveDiagnosticReport;
+            dialog.CloseButtonText = UiText.Close;
+        };
+        var choice = await dialog.ShowAsync();
+        await SaveSettingsAsync(hide.IsChecked != true, UiText.Language);
+        if (choice == ContentDialogResult.Primary) await SaveDiagnosticReportAsync();
+    }
+
+    private async Task SaveDiagnosticReportAsync()
     {
         var consent = new ContentDialog
         {
@@ -485,14 +611,14 @@ public partial class MainWindow : Window
         var destination = await picker.PickSaveFileAsync();
         if (destination is null) return;
 
-        DiagnosticReportButton.IsEnabled = false;
+        SetBusy(true);
         try
         {
-            AppendLog(UiText.ReportCreated);
+            AppendLog(LogTextEnglish.ReportCreated);
             var history = _sessionLog.ToString();
             var appVersion = GetType().Assembly.GetName().Version;
             await Task.Run(() => DiagnosticReportWriter.CreateArchive(destination.Path, history, appVersion));
-            AppendLog(UiText.ReportSaved, destination.Path);
+            AppendLog(LogTextEnglish.ReportSaved, destination.Path);
             await new ContentDialog
             {
                 Title = UiText.ReportSavedTitle,
@@ -503,7 +629,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            AppendLog(UiText.ReportSaveFailed, ex.Message);
+            AppendLog(LogTextEnglish.ReportSaveFailed, LogTextEnglish.Error(ex));
             await new ContentDialog
             {
                 Title = UiText.ReportSaveFailedTitle,
@@ -512,7 +638,7 @@ public partial class MainWindow : Window
                 XamlRoot = RootGrid.XamlRoot
             }.ShowAsync();
         }
-        finally { DiagnosticReportButton.IsEnabled = true; }
+        finally { SetBusy(false); UpdatePage(); }
     }
 
     private async void LeftRecalibrateButton_Click(object sender, RoutedEventArgs e) => await CalibrateSideAsync("left");
@@ -534,7 +660,7 @@ public partial class MainWindow : Window
         var result = await RunHelperAsync(args);
         SetBusy(false);
         var sideName = side == "left" ? UiText.LeftHand : UiText.RightHand;
-        AppendHelperResult(string.Format(UiText.OffsetSaved, sideName), result);
+        AppendHelperResult(string.Format(LogTextEnglish.OffsetSaved, LogTextEnglish.Hand(side == "left")), result);
         DashboardMessage.Text = result.ExitCode == 0 ? string.Format(UiText.AdjustmentSaved, sideName) : UiText.SaveFailedCheckLog;
         await RefreshFromSteamVrAsync();
         UpdatePage();
@@ -585,8 +711,9 @@ public partial class MainWindow : Window
         NextButton.IsEnabled = !_busy && (_step == 6 || ((_step is 0 or 3) ? !string.IsNullOrEmpty(CurrentController)
             : (_step is 1 or 4) ? !string.IsNullOrEmpty(CurrentTracker)
             : (_step is 2 or 5) && calibrated));
-        DetectButton.IsEnabled = !_busy && !string.IsNullOrEmpty(CurrentController);
-        CalibrateButton.IsEnabled = !_busy && !string.IsNullOrEmpty(CurrentTracker) && !string.IsNullOrEmpty(CurrentController);
+        DetectButton.IsEnabled = !_busy && _steamVrConnected && !string.IsNullOrEmpty(CurrentController);
+        CalibrateButton.IsEnabled = !_busy && _steamVrConnected && !string.IsNullOrEmpty(CurrentTracker) && !string.IsNullOrEmpty(CurrentController);
+        OverrideButton.IsEnabled = !_busy && _steamVrConnected;
         FinalLeft.Text = UiText.LeftHand + "　" + _leftTracker;
         FinalRight.Text = UiText.RightHand + "　" + _rightTracker;
         OverrideButton.Content = _overrideEnabled ? UiText.DisableOverride : UiText.EnableOverride;

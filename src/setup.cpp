@@ -894,7 +894,9 @@ int main(int argc, char** argv) {
   }
 
   vr::EVRInitError initError = vr::VRInitError_None;
-  vr::IVRSystem* system = vr::VR_Init(&initError, vr::VRApplication_Utility);
+  // Background clients must neither launch SteamVR nor keep it alive on exit.
+  const bool polling = command == "--ui-refresh" || command == "--ui-status";
+  vr::IVRSystem* system = vr::VR_Init(&initError, polling ? vr::VRApplication_Background : vr::VRApplication_Utility);
   if (!system || initError != vr::VRInitError_None) {
     std::cerr << "SteamVR is unavailable. Start SteamVR, then run setup again.\n";
     return 2;
