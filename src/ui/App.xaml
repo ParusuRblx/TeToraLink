@@ -6,7 +6,12 @@
       <ResourceDictionary.MergedDictionaries>
         <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
       </ResourceDictionary.MergedDictionaries>
-      <SolidColorBrush x:Key="AccentBrush" Color="#0067C0" />
+      <SolidColorBrush x:Key="AccentButtonBackground" Color="#0067C0" />
+      <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#1075CC" />
+      <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#004C91" />
+      <SolidColorBrush x:Key="AccentButtonForeground" Color="White" />
+      <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="White" />
+      <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="White" />
       <SolidColorBrush x:Key="TextBrush" Color="#FFFFFF" />
       <SolidColorBrush x:Key="MutedBrush" Color="#C5C5C5" />
       <SolidColorBrush x:Key="AppBackgroundBrush" Color="#202020" />
@@ -14,10 +19,7 @@
       <SolidColorBrush x:Key="PanelBrush" Color="#323232" />
       <SolidColorBrush x:Key="BorderBrush" Color="#3D3D3D" />
       <x:Double x:Key="ContentDialogMaxWidth">760</x:Double>
-      <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
-        <Setter Property="Background" Value="{StaticResource AccentBrush}" />
-        <Setter Property="Foreground" Value="White" />
-      </Style>
+      <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}" />
     </ResourceDictionary>
   </Application.Resources>
 </Application>

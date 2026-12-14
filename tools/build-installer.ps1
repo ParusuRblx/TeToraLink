@@ -1,5 +1,5 @@
 param(
-  [string]$AppVersion = '1.1.0',
+  [string]$AppVersion = '1.1.1',
   [string]$PackageDirectory = (Join-Path $PSScriptRoot '..\build\package\tetoralink'),
   [string]$CompilerPath
 )
@@ -24,8 +24,9 @@ foreach ($required in @(
   'THIRD_PARTY_NOTICES.md',
   'assets\TeToraLink.svg',
   'docs\images\dashboard.png',
-  'docs\images\setup.png',
-  'docs\images\calibration.png',
+  'README.md',
+  'README.jp.md',
+  'docs\images\dashboard_jp.png',
   'docs\images\tracker-mount.png',
   'driver.vrdrivermanifest',
   'tools\bridge_app.exe',

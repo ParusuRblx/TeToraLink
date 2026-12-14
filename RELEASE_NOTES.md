@@ -1,28 +1,23 @@
-# てトラリンク v1.1.0
+# TeToraLink v1.1.1
 
-画面下部に「設定」を追加しました。表示言語と、オーバーライドを切り替えたときの再起動案内を変更できます。
+## English
 
-## 主な変更点
+- Blue buttons now turn lighter when you hover over them and darker when you press them.
+- Updated the English instructions for tracker detection, calibration and offset adjustment to match the README.
+- The [English README](https://github.com/ParusuRblx/TeToraLink/blob/v1.1.1/README.md) is now the default. Both languages include a dashboard screenshot and a link to the other language. This does not change your app’s display language.
 
-- 表示言語を「システム既定」「日本語」「English」から選べます。選択するとすぐに表示が切り替わります。システム既定では、Windowsの表示言語が日本語の場合は日本語、それ以外の場合は英語を使用します。
-- オーバーライドの有効化・無効化に成功すると、SteamVRの再起動を案内します。案内を非表示にした場合も、変更の反映にはSteamVRの再起動が必要です。
-- 案内を再表示するには、「設定」で「SteamVRの再起動案内を表示しない」のチェックを外してください。
-- 「診断レポートを保存」を「設定」に移動しました。アプリの操作ログは表示言語にかかわらず英語で記録します。
+To update, close TeToraLink and SteamVR, then run `TeToraLink-Setup.exe` and select your existing installation folder. You can leave the override enabled.
 
-## 不具合の修正
+## 日本語
 
-SteamVRが起動していないのに接続済みと記録される問題を修正しました。SteamVRの停止中は接続確認用のヘルパーを起動せず、保存済みの設定を読み込みます。左右のキャリブレーションが済んでいれば、SteamVRを起動する前でもダッシュボードを開けます。
+- 青いボタンにマウスを合わせると明るく、押すと暗くなるように変更しました。
+- 英語UIのトラッカー検出、キャリブレーション、オフセット調整の説明を英語版READMEの用語に合わせました。
+- READMEの既定言語を英語に変更しました。[日本語版](https://github.com/ParusuRblx/TeToraLink/blob/v1.1.1/README.jp.md)と英語版のそれぞれに、対応する言語のダッシュボード画像と言語切り替えリンクを追加しました。アプリの表示言語設定は変わりません。
 
-## 更新方法
+更新するには、てトラリンクとSteamVRを終了し、`TeToraLink-Setup.exe` を実行して前回と同じ場所に上書きインストールしてください。オーバーライドは有効なままで構いません。
 
-1. てトラリンクとSteamVRを終了します。オーバーライドは有効なままで構いません。
-2. `TeToraLink-Setup.exe` を実行し、前回と同じ場所に上書きインストールします。
-3. SteamVRとてトラリンクを起動します。
+## Windows installer / Windowsインストーラー
 
-デバイス選択、キャリブレーション、オフセット、オーバーライドの設定は引き継がれます。詳しい手順は [README](https://github.com/ParusuRblx/TeToraLink#readme) をご覧ください。
+`TeToraLink-Setup.exe`
 
-## 配布ファイル
-
-- `TeToraLink-Setup.exe` — Windowsインストーラー
-
-SHA-256: `FB8BB9922A45C8871CEF6C56D2E8A1C0B627F98581D8408F4538EB91DDBAF22B`
+SHA-256: `F244952B62D9A4E2C950847D08422FF5B3D8D7017CE9934230C678050D762C82`
