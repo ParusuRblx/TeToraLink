@@ -3,11 +3,63 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TeToraLink</title>
+  <title>TeToraLink · README</title>
+  <style>
+    :root { color-scheme: light dark; --link: #075da7; --line: #dce3eb; --muted: #526171 }
+    @media (prefers-color-scheme: dark) {
+      :root { --link: #8fcaff; --line: #384450; --muted: #b5c1cf }
+    }
+    body { max-width: 56rem; margin: auto; padding: 2rem 5vw 4rem; font: 1rem/1.55 system-ui, sans-serif }
+    h1 { margin: 0 0 1rem; font-size: 1.7rem }
+    h1 span { font-size: 1rem; color: var(--muted) }
+    nav div { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; border-bottom: 1px solid var(--line) }
+    a { color: var(--link); padding-block: .55rem; text-decoration: none; overflow-wrap: anywhere }
+    a:hover, a:focus-visible { text-decoration: underline }
+    .labels { color: var(--muted); font-weight: 600; padding-block: .5rem }
+    .level-1, .level-2 { font-weight: 650 }
+    .level-3 a { padding-left: 1em }
+    .level-4 a { padding-left: 2em; font-size: .94rem }
+    @media (max-width: 36rem) {
+      nav div { grid-template-columns: 1fr; gap: 0; padding-block: .4rem }
+      nav .labels { display: none }
+      a { padding-block: .3rem; text-decoration: underline }
+    }
+  </style>
 </head>
 <body>
-  <h1>TeToraLink</h1>
-  <p><a href="install/">Installation instructions</a></p>
-  <p lang="ja"><a href="ja/install/">インストール手順</a></p>
+  <h1>TeToraLink <span>README</span></h1>
+  <nav aria-label="README">
+    <div class="labels"><span>English</span><span lang="ja">日本語</span></div>
+    <div><a href="install">Installation instructions</a><a lang="ja" href="ja/install">インストール手順</a></div>
+    <div class="level-1"><a href="tetoralink">TeToraLink</a><a lang="ja" href="ja/tetoralink">てトラリンク（TeToraLink）</a></div>
+    <div class="level-2"><a href="overview">Overview</a><a lang="ja" href="ja/overview">概要</a></div>
+    <div class="level-2"><a href="use-cases">Use cases</a><a lang="ja" href="ja/use-cases">ユースケース</a></div>
+    <div class="level-2"><a href="requirements">Requirements</a><a lang="ja" href="ja/requirements">動作環境</a></div>
+    <div class="level-2"><a href="installation">Installation</a><a lang="ja" href="ja/installation">インストール</a></div>
+    <div class="level-2"><a href="usage">Usage</a><a lang="ja" href="ja/usage">使用方法</a></div>
+    <div class="level-3"><a href="setup-and-calibration">Setup and calibration</a><a lang="ja" href="ja/setup-and-calibration">セットアップとキャリブレーション</a></div>
+    <div class="level-3"><a href="recalibration-and-offset-adjustment">Recalibration and offset adjustment</a><a lang="ja" href="ja/recalibration-and-offset-adjustment">再キャリブレーションとオフセット調整</a></div>
+    <div class="level-3"><a href="tracking-interruptions">Tracking interruptions</a><a lang="ja" href="ja/tracking-interruptions">トラッキングが途切れた場合</a></div>
+    <div class="level-3"><a href="settings">Settings</a><a lang="ja" href="ja/settings">設定</a></div>
+    <div class="level-2"><a href="troubleshooting">Troubleshooting</a><a lang="ja" href="ja/troubleshooting">トラブルシューティング</a></div>
+    <div class="level-3"><a href="i-cant-calibrate-my-hands-or-switch-the-override-on-or-off">I can’t calibrate my hands or switch the override on or off</a><a lang="ja" href="ja/i-cant-calibrate-my-hands-or-switch-the-override-on-or-off">キャリブレーションやオーバーライドの切り替えが操作できない</a></div>
+    <div class="level-3"><a href="antivirus-warnings">Antivirus warnings</a><a lang="ja" href="ja/antivirus-warnings">ウイルス対策ソフトで警告が出る場合</a></div>
+    <div class="level-4"><a href="smartscreen-displays-a-warning">SmartScreen displays a warning</a><a lang="ja" href="ja/smartscreen-displays-a-warning">SmartScreenの警告が出た場合</a></div>
+    <div class="level-4"><a href="a-file-was-removed-or-quarantined">A file was removed or quarantined</a><a lang="ja" href="ja/a-file-was-removed-or-quarantined">ファイルが削除・隔離された場合</a></div>
+    <div class="level-4"><a href="verify-the-installer">Verify the installer</a><a lang="ja" href="ja/verify-the-installer">ファイルの整合性を確認する</a></div>
+    <div class="level-3"><a href="driver-registration-fails">Driver registration fails</a><a lang="ja" href="ja/driver-registration-fails">ドライバーの登録に失敗する</a></div>
+    <div class="level-3"><a href="the-override-doesnt-take-effect">The override doesn’t take effect</a><a lang="ja" href="ja/the-override-doesnt-take-effect">オーバーライドが反映されない</a></div>
+    <div class="level-3"><a href="report-an-issue">Report an issue</a><a lang="ja" href="ja/report-an-issue">問題を報告する</a></div>
+    <div class="level-2"><a href="updates-and-removal">Updates and removal</a><a lang="ja" href="ja/updates-and-removal">更新とアンインストール</a></div>
+    <div class="level-3"><a href="update">Update</a><a lang="ja" href="ja/update">更新</a></div>
+    <div class="level-3"><a href="uninstall">Uninstall</a><a lang="ja" href="ja/uninstall">アンインストール</a></div>
+    <div class="level-3"><a href="remove-saved-settings">Remove saved settings</a><a lang="ja" href="ja/remove-saved-settings">設定値を完全に削除する</a></div>
+    <div class="level-2"><a href="how-it-works">How it works</a><a lang="ja" href="ja/how-it-works">技術的解説</a></div>
+    <div class="level-2"><a href="build-from-source">Build from source</a><a lang="ja" href="ja/build-from-source">ソースからのビルド</a></div>
+    <div class="level-3"><a href="build-requirements">Build requirements</a><a lang="ja" href="ja/build-requirements">必要な環境</a></div>
+    <div class="level-3"><a href="build-steps">Build steps</a><a lang="ja" href="ja/build-steps">ビルド手順</a></div>
+    <div class="level-2"><a href="license">License</a><a lang="ja" href="ja/license">ライセンス</a></div>
+    <div class="level-2"><a href="use-of-generative-ai">Use of generative AI</a><a lang="ja" href="ja/use-of-generative-ai">生成AIの利用</a></div>
+  </nav>
 </body>
 </html>

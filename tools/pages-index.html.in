@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TeToraLink · README</title>
+  <style>
+    :root { color-scheme: light dark; --link: #075da7; --line: #dce3eb; --muted: #526171 }
+    @media (prefers-color-scheme: dark) {
+      :root { --link: #8fcaff; --line: #384450; --muted: #b5c1cf }
+    }
+    body { max-width: 56rem; margin: auto; padding: 2rem 5vw 4rem; font: 1rem/1.55 system-ui, sans-serif }
+    h1 { margin: 0 0 1rem; font-size: 1.7rem }
+    h1 span { font-size: 1rem; color: var(--muted) }
+    nav div { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; border-bottom: 1px solid var(--line) }
+    a { color: var(--link); padding-block: .55rem; text-decoration: none; overflow-wrap: anywhere }
+    a:hover, a:focus-visible { text-decoration: underline }
+    .labels { color: var(--muted); font-weight: 600; padding-block: .5rem }
+    .level-1, .level-2 { font-weight: 650 }
+    .level-3 a { padding-left: 1em }
+    .level-4 a { padding-left: 2em; font-size: .94rem }
+    @media (max-width: 36rem) {
+      nav div { grid-template-columns: 1fr; gap: 0; padding-block: .4rem }
+      nav .labels { display: none }
+      a { padding-block: .3rem; text-decoration: underline }
+    }
+  </style>
+</head>
+<body>
+  <h1>TeToraLink <span>README</span></h1>
+  <nav aria-label="README">
+    <div class="labels"><span>English</span><span lang="ja">日本語</span></div>
+    <div><a href="install">Installation instructions</a><a lang="ja" href="ja/install">インストール手順</a></div>
+<!-- headings -->
+  </nav>
+</body>
+</html>
