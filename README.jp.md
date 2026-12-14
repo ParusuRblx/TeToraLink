@@ -2,6 +2,8 @@
 
 <img src="assets/TeToraLink.svg" alt="てトラリンク アイコン" width="128">
 
+<a name="tetoralink"></a>
+
 # てトラリンク（TeToraLink）
 
 [English](README.md) | **日本語**
@@ -17,6 +19,8 @@
 
 てトラリンクは、手の甲に付けたトラッカーの動きを、SteamVR上の左右の手に反映するWindowsアプリです。
 
+<a name="overview"></a>
+
 ## 概要
 
 手の甲に付けたトラッカーと、手に握ったコントローラーでは、位置も向きもずれています。最初にコントローラーを普段どおりに握り、このずれを測ります。
@@ -24,6 +28,8 @@
 てトラリンクは、測ったずれを補正したうえで、手の位置と向きを仮想トラッカーとしてSteamVRに送ります。手の甲のトラッカーの動きでSteamVR上の手の位置と向きを置き換える機能を「オーバーライド」と呼びます。有効・無効の切り替えにはSteamVRの再起動が必要です。有効化した後は、SteamVRを再起動せずにトラッカーを切り替えたり、位置や向きを微調整したりできます。
 
 仕組みについては[技術的解説](#技術的解説)をご覧ください。
+
+<a name="use-cases"></a>
 
 ## ユースケース
 
@@ -34,6 +40,8 @@
 
 > [!NOTE]
 > 指のトラッキングには対応していません。指を動かすには、コントローラーやHMDのハンドトラッキングを併用してください。
+
+<a name="requirements"></a>
 
 ## 動作環境
 
@@ -53,6 +61,8 @@
   <img src="docs/images/tracker-mount.png" alt="手の甲に装着したトラッカー" width="560">
 </p>
 
+<a name="installation"></a>
+
 ## インストール
 
 1. [最新リリース](https://github.com/ParusuRblx/TeToraLink/releases/latest) から `TeToraLink-Setup.exe` をダウンロードします。
@@ -65,7 +75,11 @@
 > [!NOTE]
 > ダウンロードや起動がブロックされた場合は、[ウイルス対策ソフトで警告が出る場合](#ウイルス対策ソフトで警告が出る場合)をご覧ください。
 
+<a name="usage"></a>
+
 ## 使用方法
+
+<a name="setup-and-calibration"></a>
 
 ### セットアップとキャリブレーション
 
@@ -82,9 +96,13 @@
   <img src="docs/images/dashboard_jp.png" alt="ダッシュボード画面" width="760">
 </p>
 
+<a name="recalibration-and-offset-adjustment"></a>
+
 ### 再キャリブレーションとオフセット調整
 
 SteamVRの起動中にダッシュボードから再キャリブレーションができます。位置や向きは「オフセットを調整」で微調整でき、再キャリブレーション後も保持されます。必要に応じてリセットできます。
+
+<a name="tracking-interruptions"></a>
 
 ### トラッキングが途切れた場合
 
@@ -94,6 +112,8 @@ SteamVRの起動中にダッシュボードから再キャリブレーション�
 | 姿勢が有効に戻る | 追従を再開します |
 | 参照トラッカーがSteamVRから切断される | 約1.5秒後に仮想姿勢を無効化します |
 
+<a name="settings"></a>
+
 ### 設定
 
 画面下部の「設定」から設定画面を開くことができます。
@@ -101,11 +121,17 @@ SteamVRの起動中にダッシュボードから再キャリブレーション�
 - 表示言語：デフォルトではシステムの言語設定に従います。
 - SteamVRの再起動案内を表示しない：再起動の案内で「今後このメッセージを表示しない」にチェックを入れると、次回から案内が表示されなくなります。再び表示するにはチェックを外してください。
 
+<a name="troubleshooting"></a>
+
 ## トラブルシューティング
+
+<a name="i-cant-calibrate-my-hands-or-switch-the-override-on-or-off"></a>
 
 ### キャリブレーションやオーバーライドの切り替えが操作できない
 
 SteamVRが起動していることを確認してください。
+
+<a name="antivirus-warnings"></a>
 
 ### ウイルス対策ソフトで警告が出る場合
 
@@ -120,15 +146,21 @@ SteamVRが起動していることを確認してください。
 > [!IMPORTANT]
 > 以下は、[公式のリリースページ](https://github.com/ParusuRblx/TeToraLink/releases/latest)から入手したファイルに対してのみ行ってください。
 
+<a name="smartscreen-displays-a-warning"></a>
+
 #### SmartScreenの警告が出た場合
 
 「WindowsによってPCが保護されました」と表示された場合は、「詳細情報」を選び、「実行」を選択します。
+
+<a name="a-file-was-removed-or-quarantined"></a>
 
 #### ファイルが削除・隔離された場合
 
 1. ウイルス対策ソフトの隔離や履歴の画面から、該当ファイルを復元します。Windowsセキュリティでは、「ウイルスと脅威の防止」>「保護の履歴」から操作できます。
 2. 再び削除されないよう、除外設定にインストール先（標準では `%LOCALAPPDATA%\Programs\TeToraLink`）を追加します。Windowsセキュリティでは、「ウイルスと脅威の防止」>「設定の管理」>「除外の追加または削除」から追加できます。
 3. インストールを再試行します。
+
+<a name="verify-the-installer"></a>
 
 #### ファイルの整合性を確認する
 
@@ -140,13 +172,19 @@ Get-FileHash .\TeToraLink-Setup.exe -Algorithm SHA256
 
 誤検知の場合は、ウイルス対策ソフトの提供元へ報告いただけると、解消されやすくなります。解決しない場合は[Issues](https://github.com/ParusuRblx/TeToraLink/issues)でお知らせください（[問題を報告する](#問題を報告する)を参照）。
 
+<a name="driver-registration-fails"></a>
+
 ### ドライバーの登録に失敗する
 
 インストール時などにドライバーの登録に失敗する場合は、SteamVRがインストールされていることを確認してから、インストーラーを起動して登録を再試行してください。
 
+<a name="the-override-doesnt-take-effect"></a>
+
 ### オーバーライドが反映されない
 
 SteamVRの起動直後やキャリブレーション後にオーバーライドが反映されない場合は、該当するコントローラーを一度休止状態にしてから復帰させると改善することがあります。ハンドトラッキングへの切り替えなどでコントローラーを休止できます。
+
+<a name="report-an-issue"></a>
 
 ### 問題を報告する
 
@@ -157,7 +195,11 @@ SteamVRの起動直後やキャリブレーション後にオーバーライド�
 > [!CAUTION]
 > 診断レポートには、デバイスのシリアル番号やWindowsのユーザー名が含まれる場合があります。共有前に内容を確認してください。
 
+<a name="updates-and-removal"></a>
+
 ## 更新とアンインストール
+
+<a name="update"></a>
 
 ### 更新
 
@@ -166,6 +208,8 @@ SteamVRの起動直後やキャリブレーション後にオーバーライド�
 
 前回と異なるインストール先を選んだ場合のみ、SteamVRを再起動してからアプリを起動してください。
 
+<a name="uninstall"></a>
+
 ### アンインストール
 
 1. SteamVRを起動し、アプリで「オーバーライドを無効化」します。
@@ -173,6 +217,8 @@ SteamVRの起動直後やキャリブレーション後にオーバーライド�
 3. Windowsの「設定」>「アプリ」>「インストールされているアプリ」（Windows 10 は「アプリと機能」）から「TeToraLink」をアンインストールします。
 
 SteamVRが起動中の場合や、ドライバーの登録解除に失敗した場合はアンインストールが中断されます。アプリとSteamVRを終了し、問題を解消してから再試行してください。アンインストール後も、SteamVRに保存されたセットアップ値とキャリブレーション値は残ります。
+
+<a name="remove-saved-settings"></a>
 
 ### 設定値を完全に削除する
 
@@ -195,6 +241,8 @@ SteamVRが起動中の場合や、ドライバーの登録解除に失敗した�
 > [!CAUTION]
 > JSONの形式が崩れるとSteamVRの設定が読み込めなくなります。項目を削除するときは、前後の`,`や`{}`を壊さないよう注意してください。問題が起きた場合は、手順2のバックアップから復元します。
 
+<a name="how-it-works"></a>
+
 ## 技術的解説
 
 てトラリンクは、SteamVRのTrackingOverrides機能を利用しています。
@@ -208,7 +256,11 @@ SteamVRが起動中の場合や、ドライバーの登録解除に失敗した�
 > [!NOTE]
 > TrackingOverridesは、コントローラーの割り当て先を別デバイスに差し替えるSteamVRの設定です。
 
+<a name="build-from-source"></a>
+
 ## ソースからのビルド
+
+<a name="build-requirements"></a>
 
 ### 必要な環境
 
@@ -221,6 +273,8 @@ SteamVRが起動中の場合や、ドライバーの登録解除に失敗した�
 
 OpenVR SDKのルートディレクトリには、`headers/openvr_driver.h` と `lib/win64/openvr_api.lib` が必要です。
 
+<a name="build-steps"></a>
+
 ### ビルド手順
 
 PowerShellでリポジトリのルートから実行します。`OPENVR_SDK_ROOT` にはOpenVR SDKの配置先を指定してください。
@@ -232,11 +286,15 @@ cmake -S . -B build -DOPENVR_SDK_ROOT="C:/SDK/openvr"
 
 `build-installer.ps1` は、ドライバーとアプリのビルド、およびインストーラーの作成までを行います。ビルドが成功すると、`dist/TeToraLink-Setup.exe` が生成されます。
 
+<a name="license"></a>
+
 ## ライセンス
 
 ソースコードは [MIT License](LICENSE) のもとで公開しています。
 
 サードパーティ製ソフトウェアは、それぞれのライセンスに従います。OpenVR SDKのライセンスと著作権表示は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照してください。
+
+<a name="use-of-generative-ai"></a>
 
 ## 生成AIの利用
 
